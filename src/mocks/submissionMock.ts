@@ -7,6 +7,11 @@ import type {
 import { AxiosHeaders } from 'axios'
 import type { JudgeStatus, SubmissionUploadData } from '@/types'
 
+/** 请求拦截器短路返回 AxiosResponse 所需的显式类型适配（避免使用 any） */
+type MockRequestHandler = (
+  config: InternalAxiosRequestConfig,
+) => Promise<InternalAxiosRequestConfig>
+
 /**
  * 提交评测 Mock
  * 通过 axios 请求拦截器短路请求，完整模拟：
@@ -150,7 +155,7 @@ async function handleResultFile(
 
 /** 注册提交相关 Mock 拦截器 */
 export function setupSubmissionMock(http: AxiosInstance): void {
-  http.interceptors.request.use(async (config) => {
+  http.interceptors.request.use((async (config: InternalAxiosRequestConfig) => {
     const url = config.url ?? ''
     const method = (config.method ?? 'get').toLowerCase()
 
@@ -172,5 +177,5 @@ export function setupSubmissionMock(http: AxiosInstance): void {
     }
 
     return config
-  })
+  }) as unknown as MockRequestHandler)
 }

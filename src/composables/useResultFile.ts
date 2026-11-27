@@ -139,8 +139,10 @@ export function useResultFile() {
 
   async function handleResultBlob(response: AxiosResponse<Blob>, submissionId: number): Promise<void> {
     const blob = response.data
-    const contentType = response.headers['content-type'] ?? blob.type ?? ''
-    const disposition = response.headers['content-disposition'] ?? ''
+    const rawContentType = response.headers['content-type']
+    const rawDisposition = response.headers['content-disposition']
+    const contentType = typeof rawContentType === 'string' ? rawContentType : blob.type ?? ''
+    const disposition = typeof rawDisposition === 'string' ? rawDisposition : ''
 
     if (isJsonContentType(contentType)) {
       // JSON 评测结果：UTF-8 解码后 JSON.parse 展示

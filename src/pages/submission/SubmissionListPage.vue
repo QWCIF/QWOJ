@@ -31,7 +31,7 @@
         <el-table-column prop="problemTitle" label="题目" min-width="180" />
         <el-table-column prop="username" label="用户" width="120" />
         <el-table-column label="语言" width="100">
-          <template #default="{ row }">{{ LANGUAGE_LABELS[row.language] }}</template>
+          <template #default="{ row }">{{ languageLabel(row.language) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="110">
           <template #default="{ row }"><StatusTag :status="row.status" /></template>
@@ -75,7 +75,7 @@ import { getSubmissions } from '@/api'
 import StatusTag from '@/components/StatusTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { formatDateTime } from '@/utils/format'
-import { JUDGE_STATUS_LABELS, LANGUAGE_LABELS, type JudgeStatus, type Submission } from '@/types'
+import { JUDGE_STATUS_LABELS, LANGUAGE_LABELS, type JudgeStatus, type Language, type Submission } from '@/types'
 
 const router = useRouter()
 const loading = ref(false)
@@ -84,6 +84,10 @@ const page = ref(1)
 const pageSize = 10
 const total = ref(0)
 const statusFilter = ref<JudgeStatus | ''>('')
+
+function languageLabel(lang: unknown): string {
+  return LANGUAGE_LABELS[lang as Language] ?? String(lang)
+}
 
 async function fetchSubmissions() {
   loading.value = true

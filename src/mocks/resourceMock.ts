@@ -27,6 +27,14 @@ import {
   mockUsers,
 } from './data'
 
+/**
+ * axios 请求拦截器类型签名要求返回 InternalAxiosRequestConfig，
+ * 但 Mock 需要在运行时短路并直接返回 AxiosResponse，此处做显式适配（避免使用 any）。
+ */
+type MockRequestHandler = (
+  config: InternalAxiosRequestConfig,
+) => Promise<InternalAxiosRequestConfig>
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
@@ -73,7 +81,7 @@ function parseTokenUserId(token: string | null): number | null {
 
 /** 注册资源类 Mock 拦截器 */
 export function setupResourceMock(http: AxiosInstance): void {
-  http.interceptors.request.use(async (config) => {
+  http.interceptors.request.use((async (config: InternalAxiosRequestConfig) => {
     const url = (config.url ?? '').replace(/^\/api/, '')
     const method = (config.method ?? 'get').toLowerCase()
     const params = (config.params ?? {}) as Record<string, string | number>
@@ -290,5 +298,5 @@ export function setupResourceMock(http: AxiosInstance): void {
     }
 
     return config
-  })
+  }) as unknown as MockRequestHandler)
 }

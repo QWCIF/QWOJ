@@ -16,7 +16,7 @@
         <el-table-column prop="id" label="编号" width="90" />
         <el-table-column prop="problemTitle" label="题目" min-width="180" />
         <el-table-column label="语言" width="100">
-          <template #default="{ row }">{{ LANGUAGE_LABELS[row.language] }}</template>
+          <template #default="{ row }">{{ languageLabel(row.language) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="110">
           <template #default="{ row }"><StatusTag :status="row.status" /></template>
@@ -51,7 +51,7 @@ import { useAuthStore } from '@/stores/auth'
 import StatusTag from '@/components/StatusTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { formatDateTime } from '@/utils/format'
-import { LANGUAGE_LABELS, type Submission } from '@/types'
+import { LANGUAGE_LABELS, type Language, type Submission } from '@/types'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -63,6 +63,10 @@ const pageSize = 10
 const total = ref(0)
 
 const user = computed(() => authStore.user)
+
+function languageLabel(lang: unknown): string {
+  return LANGUAGE_LABELS[lang as Language] ?? String(lang)
+}
 
 const avatarText = computed(() => {
   const name = user.value?.nickname || user.value?.username || 'U'

@@ -54,7 +54,7 @@
 import StatusTag from '@/components/StatusTag.vue'
 import type { JudgeResult } from '@/types'
 
-defineProps<{ result: JudgeResult }>()
+defineProps<{ result: JudgeResult | null }>()
 </script>
 
 <style scoped>

@@ -68,7 +68,7 @@
             </el-select>
             <el-button
               type="primary"
-              :loading="flow.uploading"
+              :loading="uploading"
               :disabled="!code.trim()"
               @click="handleSubmit"
             >
@@ -80,29 +80,29 @@
 
         <!-- 提交进度与结果 -->
         <div
-          v-if="submitting || flow.polling || flow.judgeResult || flow.fileResult || flow.resultError"
+          v-if="submitting || polling || judgeResult || fileResult || resultError"
           class="qwoj-card result-panel"
         >
-          <div v-if="submitting || flow.polling" class="result-panel__pending">
+          <div v-if="submitting || polling" class="result-panel__pending">
             <div class="result-panel__pending-head">
-              <StatusTag :status="flow.polling ? 'judging' : 'pending'" />
+              <StatusTag :status="polling ? 'judging' : 'pending'" />
               <el-button text type="primary" @click="cancelSubmit">取消</el-button>
             </div>
             <el-progress
-              :percentage="flow.uploading ? flow.uploadProgress : flow.resultProgress"
+              :percentage="uploading ? uploadProgress : resultProgress"
               :stroke-width="8"
             />
             <p class="result-panel__hint">评测进行中，请稍候…</p>
           </div>
 
-          <SubmissionResult v-else-if="flow.judgeResult" :result="flow.judgeResult" />
+          <SubmissionResult v-else-if="judgeResult" :result="judgeResult" />
 
-          <div v-else-if="flow.fileResult" class="result-panel__file">
-            <p>评测结果文件：<span class="code-font">{{ flow.fileResult.fileName }}</span></p>
-            <el-button type="primary" @click="flow.downloadResult">下载结果文件</el-button>
+          <div v-else-if="fileResult" class="result-panel__file">
+            <p>评测结果文件：<span class="code-font">{{ fileResult.fileName }}</span></p>
+            <el-button type="primary" @click="downloadResult">下载结果文件</el-button>
           </div>
 
-          <el-alert v-if="flow.resultError" :title="flow.resultError" type="error" :closable="false" />
+          <el-alert v-if="resultError" :title="resultError" type="error" :closable="false" />
         </div>
       </aside>
     </div>
@@ -146,13 +146,29 @@ if __name__ == '__main__':
 const route = useRoute()
 const flow = useSubmissionFlow()
 
+// 解构为顶层 ref，模板中自动解包（嵌套 ref 在模板中不会自动解包，会触发 vue-tsc 类型错误）
+const {
+  uploading,
+  uploadProgress,
+  polling,
+  resultProgress,
+  judgeResult,
+  fileResult,
+  resultError,
+  resultLoading,
+  downloadResult,
+  cancelUpload,
+  cancelResult,
+  submit,
+} = flow
+
 const loading = ref(false)
 const error = ref('')
 const problem = ref<ProblemDetail | null>(null)
 const code = ref(DEFAULT_CPP_CODE)
 const language = ref<Language>('cpp14')
 
-const submitting = computed(() => flow.uploading || flow.resultLoading)
+const submitting = computed(() => uploading.value || resultLoading.value)
 
 async function fetchProblem() {
   loading.value = true
@@ -179,7 +195,7 @@ async function handleSubmit() {
     return
   }
   const contestId = route.query.contestId ? Number(route.query.contestId) : undefined
-  const submissionId = await flow.submit({
+  const submissionId = await submit({
     problemId: problem.value.id,
     contestId,
     language: language.value,
@@ -191,8 +207,8 @@ async function handleSubmit() {
 }
 
 function cancelSubmit() {
-  if (flow.uploading) flow.cancelUpload()
-  else flow.cancelResult()
+  if (uploading.value) cancelUpload()
+  else cancelResult()
 }
 
 onMounted(fetchProblem)

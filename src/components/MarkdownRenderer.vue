@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import MarkdownIt from 'markdown-it'
-import markdownItKatex from '@traptitech/markdown-it-katex'
+import { installKatex } from '@/utils/katexPlugin'
 import 'katex/dist/katex.min.css'
 
 const props = defineProps<{ content: string }>()
@@ -16,10 +16,8 @@ const md = new MarkdownIt({
   linkify: true,
 })
 
-// KaTeX 插件若因依赖互操作异常导致 undefined，则降级为纯 Markdown 渲染，避免题面页崩溃
-if (typeof markdownItKatex === 'function') {
-  md.use(markdownItKatex, { throwOnError: false, errorColor: '#d93a3a' })
-}
+// 自研 KaTeX 插件，渲染失败时内部已降级，不会抛异常
+installKatex(md)
 
 const rendered = computed(() => {
   try {
@@ -117,6 +115,13 @@ const rendered = computed(() => {
 }
 
 .markdown-body .katex-display {
+  margin: 16px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+
+.markdown-body .katex-block {
   margin: 16px 0;
   overflow-x: auto;
   overflow-y: hidden;

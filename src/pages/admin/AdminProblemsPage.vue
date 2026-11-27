@@ -122,7 +122,6 @@ import {
   LANGUAGE_LABELS,
   type Language,
   type Problem,
-  type ProblemDifficulty,
   type ProblemSample,
   type ProblemUpsertPayload,
 } from '@/types'
