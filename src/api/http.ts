@@ -5,6 +5,14 @@ import { API_BASE_URL } from '@/utils/env'
 import { getToken, removeToken } from '@/utils/token'
 import type { ApiResponse } from '@/types'
 
+// 扩展 AxiosRequestConfig：支持「静默错误」（轮询、结果文件获取等场景由调用方自行处理，不弹全局提示）
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    /** 为 true 时，网络/HTTP 错误不弹全局 Message */
+    silent?: boolean
+  }
+}
+
 /** 业务错误 */
 export class ApiError extends Error {
   code: number
@@ -39,17 +47,20 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
-    const status = error.response?.status
-    if (status === 401) {
-      removeToken()
-      ElMessage.error('登录已过期，请重新登录')
-    } else if (status === 403) {
-      ElMessage.error('没有权限执行该操作')
-    } else if (status && status >= 500) {
-      ElMessage.error('服务器繁忙，请稍后重试')
-    } else {
-      const data = error.response?.data as { message?: string } | undefined
-      ElMessage.error(data?.message ?? error.message ?? '网络请求失败')
+    const silent = error.config?.silent === true
+    if (!silent) {
+      const status = error.response?.status
+      if (status === 401) {
+        removeToken()
+        ElMessage.error('登录已过期，请重新登录')
+      } else if (status === 403) {
+        ElMessage.error('没有权限执行该操作')
+      } else if (status && status >= 500) {
+        ElMessage.error('服务器繁忙，请稍后重试')
+      } else {
+        const data = error.response?.data as { message?: string } | undefined
+        ElMessage.error(data?.message ?? error.message ?? '网络请求失败')
+      }
     }
     return Promise.reject(error)
   },

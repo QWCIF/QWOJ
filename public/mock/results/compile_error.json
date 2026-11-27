@@ -1,0 +1,10 @@
+{
+  "submissionId": 1003,
+  "status": "compile_error",
+  "score": 0,
+  "timeUsed": 0,
+  "memoryUsed": 0,
+  "message": "Compile Error",
+  "compileOutput": "main.cpp: In function 'int main()':\nmain.cpp:3:5: error: 'cout' was not declared in this scope\n     cout << \"hello\";\n     ^~~~\nmain.cpp:3:5: note: suggested alternative: 'std::cout'\n     cout << \"hello\";\n     ^~~~\n     std::cout\nmain.cpp:1:1: note: 'std::cout' is defined in header '<iostream>'; did you forget to '#include <iostream>'?\n",
+  "cases": []
+}

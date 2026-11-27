@@ -7,6 +7,7 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
 import { setupRouterGuards } from './router/guards'
+import { setupMocks } from './mocks'
 
 import 'element-plus/dist/index.css'
 import '@/styles/index.css'
@@ -21,6 +22,9 @@ app.use(ElementPlus, { locale: zhCn })
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component)
 }
+
+// 注册 Mock（VITE_USE_MOCK=false 时内部自动跳过）
+setupMocks()
 
 // 安装路由权限守卫
 setupRouterGuards(router)
