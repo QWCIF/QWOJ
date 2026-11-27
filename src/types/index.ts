@@ -1,0 +1,256 @@
+/**
+ * QWOJ 全局 TypeScript 类型草案
+ * 与 Flask 后端接口契约对齐，后续可随联调调整。
+ */
+
+/** 用户角色 */
+export type UserRole = 'guest' | 'student' | 'admin'
+
+/** 统一响应结构（文件接口除外） */
+export interface ApiResponse<T = unknown> {
+  code: number
+  message: string
+  data: T
+}
+
+/** 分页结果 */
+export interface PageResult<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+/** 分页查询参数 */
+export interface PageQuery {
+  page?: number
+  pageSize?: number
+  keyword?: string
+}
+
+/** 用户 */
+export interface User {
+  id: number
+  username: string
+  nickname: string
+  email?: string
+  role: UserRole
+  avatarUrl?: string
+  createdAt: string
+}
+
+/** 登录请求 */
+export interface LoginPayload {
+  username: string
+  password: string
+}
+
+/** 注册请求 */
+export interface RegisterPayload {
+  username: string
+  password: string
+  nickname: string
+  email?: string
+}
+
+/** 登录响应数据 */
+export interface AuthData {
+  token: string
+  user: User
+}
+
+/** 题目难度 */
+export type ProblemDifficulty = 'entry' | 'popularize' | 'improve' | 'provincial' | 'noi'
+
+/** 题目列表项 */
+export interface Problem {
+  id: number
+  title: string
+  difficulty: ProblemDifficulty
+  tags: string[]
+  timeLimit: number // 单位 ms
+  memoryLimit: number // 单位 MB
+  acceptedCount: number
+  submittedCount: number
+  passRate?: number // 0~1
+  /** 当前用户对该题的作答状态 */
+  myStatus?: 'accepted' | 'attempted' | 'none'
+}
+
+/** 题面样例 */
+export interface ProblemSample {
+  input: string
+  output: string
+}
+
+/** 题目详情 */
+export interface ProblemDetail extends Problem {
+  description: string
+  inputFormat: string
+  outputFormat: string
+  samples: ProblemSample[]
+  hint?: string
+  source?: string
+  languages: Language[]
+}
+
+/** 比赛状态 */
+export type ContestStatus = 'upcoming' | 'running' | 'ended'
+
+/** 比赛 */
+export interface Contest {
+  id: number
+  title: string
+  description: string
+  startTime: string
+  endTime: string
+  status: ContestStatus
+  problemIds: number[]
+  participantCount?: number
+}
+
+/** 比赛详情 */
+export interface ContestDetail extends Contest {
+  problems: Problem[]
+  announcement?: string
+}
+
+/** 支持语言 */
+export type Language = 'cpp14' | 'python3'
+
+/** 评测状态 */
+export type JudgeStatus =
+  | 'pending'
+  | 'judging'
+  | 'accepted'
+  | 'wrong_answer'
+  | 'time_limit_exceeded'
+  | 'memory_limit_exceeded'
+  | 'runtime_error'
+  | 'compile_error'
+  | 'system_error'
+
+/** 提交记录 */
+export interface Submission {
+  id: number
+  problemId: number
+  problemTitle?: string
+  contestId?: number
+  userId: number
+  username?: string
+  language: Language
+  status: JudgeStatus
+  score: number
+  timeUsed?: number
+  memoryUsed?: number
+  createdAt: string
+}
+
+/**
+ * 提交上传载荷（将被组装为 JSON 文件或 JSON body 发送给后端）
+ */
+export interface SubmissionUploadPayload {
+  problemId: number
+  contestId?: number
+  language: Language
+  code: string
+  clientTime: string
+  clientVersion: string
+}
+
+/** 单个评测用例 */
+export interface JudgeCase {
+  name: string
+  status: JudgeStatus
+  timeUsed: number
+  memoryUsed: number
+  score: number
+  message?: string
+}
+
+/** 评测结果 */
+export interface JudgeResult {
+  submissionId: number
+  status: JudgeStatus
+  score: number
+  timeUsed: number
+  memoryUsed: number
+  message: string
+  cases?: JudgeCase[]
+  compileOutput?: string
+}
+
+/** 提交上传成功后的响应数据 */
+export interface SubmissionUploadData {
+  submissionId: number
+  status: JudgeStatus
+  resultFileUrl?: string
+  statusUrl?: string
+}
+
+/** 提交状态轮询数据 */
+export interface SubmissionStatusData {
+  submissionId: number
+  status: JudgeStatus
+  progress?: number
+}
+
+/** 排行榜条目 */
+export interface RankingItem {
+  rank: number
+  userId: number
+  username: string
+  nickname: string
+  solvedCount: number
+  acceptedCount: number
+  submittedCount: number
+  totalScore: number
+  penalty?: number
+}
+
+/** 公告 */
+export interface Announcement {
+  id: number
+  title: string
+  content: string
+  pinned: boolean
+  createdAt: string
+}
+
+/**
+ * 文件结果（GET 结果文件解析后的统一结构）
+ */
+export interface FileResult<T = unknown> {
+  data: T
+  fileName: string
+  contentType: string
+  blob: Blob
+}
+
+/** 语言显示名映射 */
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  cpp14: 'C++14',
+  python3: 'Python 3',
+}
+
+/** 难度显示名映射 */
+export const DIFFICULTY_LABELS: Record<ProblemDifficulty, string> = {
+  entry: '入门',
+  popularize: '普及',
+  improve: '提高',
+  provincial: '省选',
+  noi: 'NOI/CTSC',
+}
+
+/** 评测状态显示名映射 */
+export const JUDGE_STATUS_LABELS: Record<JudgeStatus, string> = {
+  pending: '等待评测',
+  judging: '评测中',
+  accepted: '通过',
+  wrong_answer: '答案错误',
+  time_limit_exceeded: '超时',
+  memory_limit_exceeded: '超内存',
+  runtime_error: '运行错误',
+  compile_error: '编译错误',
+  system_error: '系统错误',
+}

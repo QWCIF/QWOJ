@@ -1,0 +1,89 @@
+/**
+ * QWOJ 设计令牌（Design Tokens）
+ * 全站统一从这里引用颜色、间距、圆角、阴影、字体、字号、断点。
+ * 禁止在页面/组件内散落硬编码颜色。
+ */
+
+:root {
+  /* ===== 品牌色（清华紫） ===== */
+  --qwoj-primary: #660874;
+  --qwoj-primary-dark: #4e0658;
+  --qwoj-primary-light-bg: #f5edf7;
+  --qwoj-primary-border: #c9a3d1;
+  --qwoj-primary-light-text: #8e3d9c;
+
+  /* ===== 中性色 ===== */
+  --qwoj-bg: #f7f8fa;
+  --qwoj-card-bg: #ffffff;
+  --qwoj-text-primary: #1f2329;
+  --qwoj-text-secondary: #5c6370;
+  --qwoj-text-tertiary: #8a919f;
+  --qwoj-border: #dcdfe6;
+  --qwoj-divider: #e5e7eb;
+
+  /* ===== 语义色（评测状态统一） ===== */
+  --qwoj-accepted: #2e9e5b;
+  --qwoj-wrong-answer: #d93a3a;
+  --qwoj-time-limit: #e67e22;
+  --qwoj-memory-limit: #b7791f;
+  --qwoj-runtime-error: #8e44ad;
+  --qwoj-compile-error: #6b7280;
+  --qwoj-pending: #3b82f6;
+  --qwoj-system-error: #111827;
+
+  --qwoj-success: #2e9e5b;
+  --qwoj-warning: #e6a23c;
+  --qwoj-danger: #d93a3a;
+  --qwoj-info: #3b82f6;
+
+  /* ===== 难度色 ===== */
+  --qwoj-diff-entry: #2e9e5b;
+  --qwoj-diff-popularize: #3b82f6;
+  --qwoj-diff-improve: #e6a23c;
+  --qwoj-diff-provincial: #d93a3a;
+  --qwoj-diff-noi: #660874;
+
+  /* ===== 间距 ===== */
+  --qwoj-space-1: 4px;
+  --qwoj-space-2: 8px;
+  --qwoj-space-3: 12px;
+  --qwoj-space-4: 16px;
+  --qwoj-space-5: 20px;
+  --qwoj-space-6: 24px;
+  --qwoj-space-8: 32px;
+  --qwoj-space-10: 40px;
+  --qwoj-space-12: 48px;
+
+  /* ===== 圆角 ===== */
+  --qwoj-radius-sm: 4px;
+  --qwoj-radius-md: 6px;
+  --qwoj-radius-lg: 8px;
+  --qwoj-radius-full: 9999px;
+
+  /* ===== 阴影 ===== */
+  --qwoj-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --qwoj-shadow-md: 0 4px 12px rgba(102, 8, 116, 0.08);
+
+  /* ===== 字体 ===== */
+  --qwoj-font-family: Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --qwoj-font-mono: 'JetBrains Mono', Consolas, Menlo, monospace;
+
+  /* ===== 字号 ===== */
+  --qwoj-font-size-title: 22px;
+  --qwoj-font-size-heading: 17px;
+  --qwoj-font-size-body: 14px;
+  --qwoj-font-size-aux: 13px;
+  --qwoj-font-size-small: 12px;
+
+  /* ===== 内容宽度 ===== */
+  --qwoj-max-width: 1200px;
+  --qwoj-max-width-admin: 1400px;
+
+  /* ===== 断点 ===== */
+  --qwoj-breakpoint-mobile: 768px;
+  --qwoj-breakpoint-tablet: 1024px;
+
+  /* ===== 过渡 ===== */
+  --qwoj-transition-fast: 150ms;
+  --qwoj-transition-normal: 200ms;
+}

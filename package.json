@@ -1,0 +1,36 @@
+{
+  "name": "qwoj-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "QWOJ - 校内编程比赛与日常训练在线评测平台前端",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint . --ext .vue,.js,.ts,.tsx,.mjs,.cjs --fix",
+    "format": "prettier --write \"src/**/*.{ts,vue,css,json}\""
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
+    "axios": "^1.7.2",
+    "element-plus": "^2.7.6",
+    "pinia": "^2.1.7",
+    "vue": "^3.4.31",
+    "vue-router": "^4.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.9",
+    "@vitejs/plugin-vue": "^5.0.5",
+    "eslint": "^8.57.0",
+    "eslint-plugin-vue": "^9.26.0",
+    "prettier": "^3.3.2",
+    "typescript": "^5.4.5",
+    "vite": "^5.3.3",
+    "vue-tsc": "^2.0.24"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
