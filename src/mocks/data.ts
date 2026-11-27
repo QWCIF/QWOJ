@@ -6,6 +6,9 @@
 import type {
   Announcement,
   ContestDetail,
+  ContestRankCell,
+  ContestRankData,
+  ContestRankRow,
   ProblemDetail,
   RankingItem,
   Submission,
@@ -216,6 +219,7 @@ export const mockContests: ContestDetail[] = [
     startTime: daysFromNow(-1),
     endTime: daysFromNow(2),
     status: 'running',
+    format: 'ioi',
     problemIds: [1001, 1002, 1003, 1004, 1005],
     participantCount: 86,
     announcement: '比赛期间请勿相互讨论，遇到问题请在公告区反馈。',
@@ -228,6 +232,7 @@ export const mockContests: ContestDetail[] = [
     startTime: daysFromNow(-20),
     endTime: daysFromNow(-19),
     status: 'ended',
+    format: 'ioi',
     problemIds: [1003, 1004, 1005],
     participantCount: 45,
     problems: mockProblems.slice(2, 5),
@@ -239,6 +244,7 @@ export const mockContests: ContestDetail[] = [
     startTime: daysFromNow(7),
     endTime: daysFromNow(9),
     status: 'upcoming',
+    format: 'ioi',
     problemIds: [1001, 1002, 1006],
     participantCount: 0,
     problems: [mockProblems[0], mockProblems[1], mockProblems[5]],
@@ -250,6 +256,7 @@ export const mockContests: ContestDetail[] = [
     startTime: daysFromNow(-10),
     endTime: daysFromNow(-8),
     status: 'ended',
+    format: 'ioi',
     problemIds: [1007, 1008],
     participantCount: 32,
     problems: [mockProblems[6], mockProblems[7]],
@@ -295,3 +302,85 @@ export const mockAnnouncements: Announcement[] = [
   { id: 2, title: '2025 春季程序设计竞赛报名开启', content: '春季程序设计竞赛现已开启报名，请有意参赛的同学在比赛开始前完成报名。', pinned: true, createdAt: daysFromNow(-5) },
   { id: 3, title: '系统维护通知', content: '本周六 22:00 - 24:00 将进行系统升级维护，期间评测服务可能短暂不可用。', pinned: false, createdAt: daysFromNow(-2) },
 ]
+
+/** 确定性伪随机（0~1），同一 seed 结果稳定，保证榜单在多次刷新间不跳变 */
+function seeded(seed: number): number {
+  const x = Math.sin(seed * 12.9898) * 43758.5453
+  return x - Math.floor(x)
+}
+
+/** 榜单请求计数：用于模拟“比赛中仍有人提交”的实时变化 */
+let rankTick = 0
+
+/** 分数档位（IOI 部分分） */
+function normalizeScore(raw: number): number {
+  return Math.max(0, Math.min(100, Math.round(raw / 20) * 20))
+}
+
+/**
+ * 生成某场比赛的 IOI 赛制排行榜（Mock）。
+ * - 每题取历史最高分作为当前得分
+ * - submitTime 为该题达成当前最高分的提交时间，用于分数下方标注
+ * - 每次请求推进 rankTick，让榜单“最近一次提交时间”贴近当前时间，体现实时刷新
+ */
+export function getMockContestRank(contestId: number): ContestRankData {
+  rankTick += 1
+  const contest = mockContests.find((c) => c.id === contestId)
+  const now = new Date()
+
+  if (!contest) {
+    return { contestId, format: 'ioi', problems: [], rows: [], updatedAt: now.toISOString() }
+  }
+
+  const problems = contest.problems.map((p) => ({ id: p.id, title: p.title }))
+  const start = new Date(contest.startTime).getTime()
+  const participants = mockUsers.filter((u) => u.role === 'student').slice(0, 8)
+
+  const rows: ContestRankRow[] = participants.map((user) => {
+    const cells: ContestRankCell[] = problems.map((p) => {
+      const r = seeded(user.id * 131 + p.id)
+      const hasSubmit = r > 0.4
+      const score = hasSubmit ? normalizeScore(((r - 0.4) / 0.6) * 100) : 0
+      const attempts = hasSubmit ? 1 + Math.floor(r * 3) : 0
+      const status: ContestRankCell['status'] =
+        score >= 100 ? 'accepted' : hasSubmit ? 'wrong_answer' : 'none'
+      const submitTime =
+        hasSubmit || attempts > 0
+          ? new Date(start + (5 + r * 175) * 60000).toISOString()
+          : undefined
+      return { problemId: p.id, score, status, submitTime, attempts }
+    })
+    return {
+      rank: 0,
+      userId: user.id,
+      username: user.username,
+      nickname: user.nickname,
+      totalScore: cells.reduce((sum, c) => sum + c.score, 0),
+      solvedCount: cells.filter((c) => c.score >= 100).length,
+      cells,
+    }
+  })
+
+  // 实时感：进行中的比赛，每次刷新让某位选手某题得分 +20 并把时间推到刚刚
+  if (contest.status === 'running' && rows.length) {
+    const row = rows[rankTick % rows.length]
+    const cell = row?.cells[rankTick % row.cells.length]
+    if (row && cell) {
+      cell.score = cell.score >= 100 ? 100 : Math.min(100, cell.score + 20)
+      cell.status = cell.score >= 100 ? 'accepted' : 'wrong_answer'
+      cell.attempts += 1
+      cell.submitTime = new Date(now.getTime() - 1000).toISOString()
+      row.totalScore = row.cells.reduce((sum, c) => sum + c.score, 0)
+      row.solvedCount = row.cells.filter((c) => c.score >= 100).length
+    }
+  }
+
+  rows.sort(
+    (a, b) => b.totalScore - a.totalScore || b.solvedCount - a.solvedCount || a.userId - b.userId,
+  )
+  rows.forEach((row, index) => {
+    row.rank = index + 1
+  })
+
+  return { contestId, format: contest.format, problems, rows, updatedAt: now.toISOString() }
+}

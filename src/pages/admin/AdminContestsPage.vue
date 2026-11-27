@@ -12,6 +12,9 @@
         <el-table-column label="状态" width="110">
           <template #default="{ row }"><ContestStatusTag :status="row.status" /></template>
         </el-table-column>
+        <el-table-column label="赛制" width="110">
+          <template #default="{ row }"><ContestFormatTag :format="row.format" /></template>
+        </el-table-column>
         <el-table-column label="开始时间" width="170">
           <template #default="{ row }">{{ formatDateTime(row.startTime) }}</template>
         </el-table-column>
@@ -55,6 +58,21 @@
         <el-form-item label="结束时间" prop="endTime">
           <el-date-picker v-model="form.endTime" type="datetime" style="width: 100%" />
         </el-form-item>
+        <el-form-item label="赛制" prop="format">
+          <el-select v-model="form.format" style="width: 100%">
+            <el-option
+              v-for="opt in formatOptions"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+              :disabled="opt.value !== 'ioi'"
+            >
+              <span>{{ opt.label }}</span>
+              <span class="format-option__hint">{{ opt.desc }}</span>
+            </el-option>
+          </el-select>
+          <div class="format-hint">{{ currentFormatDesc }}</div>
+        </el-form-item>
         <el-form-item label="题目">
           <el-select v-model="form.problemIds" multiple filterable style="width: 100%" placeholder="选择比赛题目">
             <el-option v-for="p in allProblems" :key="p.id" :label="`#${p.id} ${p.title}`" :value="p.id" />
@@ -70,13 +88,15 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { createContest, deleteContest, getContests, getProblems, updateContest } from '@/api'
+import ContestFormatTag from '@/components/ContestFormatTag.vue'
 import ContestStatusTag from '@/components/ContestStatusTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { formatDateTime } from '@/utils/format'
-import type { Contest, ContestUpsertPayload, Problem } from '@/types'
+import { CONTEST_FORMAT_DESCRIPTIONS, CONTEST_FORMAT_LABELS } from '@/types'
+import type { Contest, ContestFormat, ContestUpsertPayload, Problem } from '@/types'
 
 const loading = ref(false)
 const contests = ref<Contest[]>([])
@@ -95,6 +115,7 @@ const emptyForm = (): ContestUpsertPayload => ({
   description: '',
   startTime: '',
   endTime: '',
+  format: 'ioi',
   problemIds: [],
 })
 
@@ -105,6 +126,14 @@ const rules: FormRules = {
   startTime: [{ required: true, message: '请选择开始时间', trigger: 'change' }],
   endTime: [{ required: true, message: '请选择结束时间', trigger: 'change' }],
 }
+
+const formatOptions = (Object.keys(CONTEST_FORMAT_LABELS) as ContestFormat[]).map((value) => ({
+  value,
+  label: CONTEST_FORMAT_LABELS[value],
+  desc: CONTEST_FORMAT_DESCRIPTIONS[value],
+}))
+
+const currentFormatDesc = computed(() => CONTEST_FORMAT_DESCRIPTIONS[form.format])
 
 async function fetchContests() {
   loading.value = true
@@ -142,6 +171,7 @@ function openEdit(row: Contest) {
     description: row.description,
     startTime: toLocalString(row.startTime),
     endTime: toLocalString(row.endTime),
+    format: row.format,
     problemIds: [...row.problemIds],
   })
   dialogVisible.value = true
@@ -197,6 +227,20 @@ onMounted(() => {
   margin: 0;
   font-size: 20px;
   font-weight: 600;
+}
+
+.format-hint {
+  width: 100%;
+  margin-top: 6px;
+  color: var(--qwoj-text-tertiary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.format-option__hint {
+  margin-left: 8px;
+  color: var(--qwoj-text-tertiary);
+  font-size: 12px;
 }
 
 .pagination {

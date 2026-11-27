@@ -97,6 +97,14 @@ export interface ProblemDetail extends Problem {
 /** 比赛状态 */
 export type ContestStatus = 'upcoming' | 'running' | 'ended'
 
+/**
+ * 比赛赛制
+ * - ioi：每题按最高分累计，实时榜单（当前唯一启用）
+ * - acm：过题数 + 罚时，无部分分（预留）
+ * - oi：赛后统一评测，按总分（预留）
+ */
+export type ContestFormat = 'ioi' | 'acm' | 'oi'
+
 /** 比赛 */
 export interface Contest {
   id: number
@@ -105,6 +113,8 @@ export interface Contest {
   startTime: string
   endTime: string
   status: ContestStatus
+  /** 赛制，默认 ioi */
+  format: ContestFormat
   problemIds: number[]
   participantCount?: number
 }
@@ -208,6 +218,42 @@ export interface RankingItem {
   penalty?: number
 }
 
+/** 比赛排行榜中某题的成绩单元格（IOI：取该题最高分） */
+export interface ContestRankCell {
+  problemId: number
+  /** 该题当前得分（IOI 取历史最高分） */
+  score: number
+  /** 该题最佳提交状态，无提交为 none */
+  status: JudgeStatus | 'none'
+  /** 取得该成绩（最高分/首个满分）的提交时间，用于分数下方展示 */
+  submitTime?: string
+  /** 该题提交次数 */
+  attempts: number
+}
+
+/** 比赛排行榜行 */
+export interface ContestRankRow {
+  rank: number
+  userId: number
+  username: string
+  nickname: string
+  totalScore: number
+  solvedCount: number
+  /** 与表头 problems 顺序一一对应 */
+  cells: ContestRankCell[]
+}
+
+/** 比赛排行榜数据（含赛制、表头题目、刷新时间） */
+export interface ContestRankData {
+  contestId: number
+  format: ContestFormat
+  /** 表头题目，按比赛题目顺序 */
+  problems: Array<{ id: number; title: string }>
+  rows: ContestRankRow[]
+  /** 本次榜单生成时间 */
+  updatedAt: string
+}
+
 /** 公告 */
 export interface Announcement {
   id: number
@@ -249,6 +295,7 @@ export interface ContestUpsertPayload {
   description: string
   startTime: string
   endTime: string
+  format: ContestFormat
   problemIds: number[]
 }
 
@@ -281,6 +328,20 @@ export const DIFFICULTY_LABELS: Record<ProblemDifficulty, string> = {
   improve: '提高',
   provincial: '省选',
   noi: 'NOI/CTSC',
+}
+
+/** 赛制显示名映射 */
+export const CONTEST_FORMAT_LABELS: Record<ContestFormat, string> = {
+  ioi: 'IOI 赛制',
+  acm: 'ACM 赛制',
+  oi: 'OI 赛制',
+}
+
+/** 赛制说明（用于后台提示与详情页 tooltip） */
+export const CONTEST_FORMAT_DESCRIPTIONS: Record<ContestFormat, string> = {
+  ioi: '每题按历史最高分计入总分，实时榜单，分数下标注达成时间',
+  acm: '按通过题数与罚时排名，无部分分（暂未开放）',
+  oi: '赛后统一评测，按总分排名（暂未开放）',
 }
 
 /** 评测状态显示名映射 */

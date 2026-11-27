@@ -19,6 +19,7 @@ import type {
   UserUpsertPayload,
 } from '@/types'
 import {
+  getMockContestRank,
   mockAnnouncements,
   mockContests,
   mockProblems,
@@ -174,7 +175,7 @@ export function setupResourceMock(http: AxiosInstance): void {
 
     const contestRankMatch = /^\/contests\/(\d+)\/rank$/.exec(url)
     if (contestRankMatch && method === 'get') {
-      return ok(config, paginate(mockRankings, Number(params.page ?? 1), Number(params.pageSize ?? 20)))
+      return ok(config, getMockContestRank(Number(contestRankMatch[1])))
     }
 
     const contestMatch = /^\/contests\/(\d+)$/.exec(url)

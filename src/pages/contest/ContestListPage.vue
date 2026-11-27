@@ -11,7 +11,10 @@
       >
         <div class="contest-card__header">
           <span class="contest-card__title">{{ c.title }}</span>
-          <ContestStatusTag :status="c.status" />
+          <div class="contest-card__tags">
+            <ContestFormatTag :format="c.format" />
+            <ContestStatusTag :status="c.status" />
+          </div>
         </div>
         <p class="contest-card__desc">{{ c.description }}</p>
         <div class="contest-card__meta">
@@ -41,6 +44,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getContests } from '@/api'
+import ContestFormatTag from '@/components/ContestFormatTag.vue'
 import ContestStatusTag from '@/components/ContestStatusTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { formatDateTime } from '@/utils/format'
@@ -97,6 +101,13 @@ onMounted(fetchContests)
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
+}
+
+.contest-card__tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .contest-card__title {

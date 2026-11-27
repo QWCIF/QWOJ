@@ -8,6 +8,15 @@ export function formatDateTime(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+/** ISO 时间格式化为 HH:mm:ss（排行榜提交时间用） */
+export function formatTime(iso?: string): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
 /** 通过率格式化（0~1 转百分比） */
 export function formatPercent(rate?: number): string {
   if (rate === undefined || rate === null) return '-'

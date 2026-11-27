@@ -2,10 +2,10 @@ import { request } from './http'
 import type {
   Contest,
   ContestDetail,
+  ContestRankData,
   ContestUpsertPayload,
   PageQuery,
   PageResult,
-  RankingItem,
 } from '@/types'
 
 /** 比赛列表 */
@@ -18,9 +18,9 @@ export function getContest(id: number): Promise<ContestDetail> {
   return request<ContestDetail>({ url: `/contests/${id}`, method: 'GET' })
 }
 
-/** 比赛排行榜 */
-export function getContestRank(id: number, params: PageQuery): Promise<PageResult<RankingItem>> {
-  return request<PageResult<RankingItem>>({ url: `/contests/${id}/rank`, method: 'GET', params })
+/** 比赛排行榜（IOI：含每题得分与达成时间） */
+export function getContestRank(id: number): Promise<ContestRankData> {
+  return request<ContestRankData>({ url: `/contests/${id}/rank`, method: 'GET' })
 }
 
 /** 创建比赛（管理后台） */

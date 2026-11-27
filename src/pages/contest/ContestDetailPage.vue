@@ -10,7 +10,10 @@
       <div class="qwoj-card contest-header">
         <div class="contest-header__top">
           <h1 class="contest-header__title">{{ contest.title }}</h1>
-          <ContestStatusTag :status="contest.status" />
+          <div class="contest-header__tags">
+            <ContestFormatTag :format="contest.format" />
+            <ContestStatusTag :status="contest.status" />
+          </div>
         </div>
         <p class="contest-header__desc">{{ contest.description }}</p>
         <div class="contest-header__meta">
@@ -55,6 +58,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getContest } from '@/api'
+import ContestFormatTag from '@/components/ContestFormatTag.vue'
 import ContestStatusTag from '@/components/ContestStatusTag.vue'
 import DifficultyTag from '@/components/DifficultyTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -102,6 +106,13 @@ onMounted(fetchContest)
   margin: 0;
   font-size: 22px;
   font-weight: 600;
+}
+
+.contest-header__tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .contest-header__desc {
