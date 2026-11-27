@@ -94,4 +94,19 @@ export async function requestBlob(config: AxiosRequestConfig): Promise<AxiosResp
   return http.request<Blob>({ ...config, responseType: 'blob' })
 }
 
+/**
+ * 归一化后端返回的 URL，避免与 axios baseURL 重复拼接。
+ * 后端返回的 statusUrl / resultFileUrl 通常是挂载点下的绝对路径（如 /api/submissions/1/status），
+ * 而 axios 实例已配置 baseURL=/api，直接传入会拼成 /api/api/...。
+ * 仅当 URL 以 baseURL 开头时剥离该前缀；完整 URL（http/https）或相对路径原样返回。
+ */
+export function normalizeApiUrl(url: string): string {
+  if (!url) return url
+  const base = API_BASE_URL.replace(/\/+$/, '')
+  if (!base) return url
+  if (url === base) return '/'
+  if (url.startsWith(`${base}/`)) return url.slice(base.length) || '/'
+  return url
+}
+
 export default http

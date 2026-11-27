@@ -1,0 +1,50 @@
+{
+  "submissionId": 1006,
+  "status": "memory_limit_exceeded",
+  "score": 20,
+  "timeUsed": 8,
+  "memoryUsed": 256,
+  "message": "Memory Limit Exceeded",
+  "cases": [
+    {
+      "name": "sample-1",
+      "status": "accepted",
+      "timeUsed": 2,
+      "memoryUsed": 1.1,
+      "score": 20,
+      "message": "AC"
+    },
+    {
+      "name": "sample-2",
+      "status": "memory_limit_exceeded",
+      "timeUsed": 8,
+      "memoryUsed": 256,
+      "score": 0,
+      "message": "内存占用超过 128MB 限制"
+    },
+    {
+      "name": "case-3",
+      "status": "memory_limit_exceeded",
+      "timeUsed": 7,
+      "memoryUsed": 255.8,
+      "score": 0,
+      "message": "内存占用超过 128MB 限制"
+    },
+    {
+      "name": "case-4",
+      "status": "memory_limit_exceeded",
+      "timeUsed": 9,
+      "memoryUsed": 256.2,
+      "score": 0,
+      "message": "内存占用超过 128MB 限制"
+    },
+    {
+      "name": "case-5",
+      "status": "memory_limit_exceeded",
+      "timeUsed": 8,
+      "memoryUsed": 256,
+      "score": 0,
+      "message": "内存占用超过 128MB 限制"
+    }
+  ]
+}

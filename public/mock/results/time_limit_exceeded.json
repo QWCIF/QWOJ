@@ -1,0 +1,50 @@
+{
+  "submissionId": 1004,
+  "status": "time_limit_exceeded",
+  "score": 60,
+  "timeUsed": 1000,
+  "memoryUsed": 8.5,
+  "message": "Time Limit Exceeded",
+  "cases": [
+    {
+      "name": "sample-1",
+      "status": "accepted",
+      "timeUsed": 2,
+      "memoryUsed": 1.1,
+      "score": 20,
+      "message": "AC"
+    },
+    {
+      "name": "sample-2",
+      "status": "accepted",
+      "timeUsed": 3,
+      "memoryUsed": 1.3,
+      "score": 20,
+      "message": "AC"
+    },
+    {
+      "name": "case-3",
+      "status": "accepted",
+      "timeUsed": 5,
+      "memoryUsed": 1.5,
+      "score": 20,
+      "message": "AC"
+    },
+    {
+      "name": "case-4",
+      "status": "time_limit_exceeded",
+      "timeUsed": 1000,
+      "memoryUsed": 8.5,
+      "score": 0,
+      "message": "运行超过 1000ms 时限"
+    },
+    {
+      "name": "case-5",
+      "status": "time_limit_exceeded",
+      "timeUsed": 1000,
+      "memoryUsed": 8.6,
+      "score": 0,
+      "message": "运行超过 1000ms 时限"
+    }
+  ]
+}

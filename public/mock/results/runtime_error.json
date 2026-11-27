@@ -1,0 +1,50 @@
+{
+  "submissionId": 1005,
+  "status": "runtime_error",
+  "score": 40,
+  "timeUsed": 12,
+  "memoryUsed": 5.2,
+  "message": "Runtime Error",
+  "cases": [
+    {
+      "name": "sample-1",
+      "status": "accepted",
+      "timeUsed": 2,
+      "memoryUsed": 1.1,
+      "score": 20,
+      "message": "AC"
+    },
+    {
+      "name": "sample-2",
+      "status": "accepted",
+      "timeUsed": 3,
+      "memoryUsed": 1.3,
+      "score": 20,
+      "message": "AC"
+    },
+    {
+      "name": "case-3",
+      "status": "runtime_error",
+      "timeUsed": 12,
+      "memoryUsed": 5.2,
+      "score": 0,
+      "message": "程序异常退出：SIGSEGV（段错误，常见于数组越界或空指针）"
+    },
+    {
+      "name": "case-4",
+      "status": "runtime_error",
+      "timeUsed": 10,
+      "memoryUsed": 5.0,
+      "score": 0,
+      "message": "程序异常退出：SIGFPE（算术异常，常见于除以 0）"
+    },
+    {
+      "name": "case-5",
+      "status": "runtime_error",
+      "timeUsed": 11,
+      "memoryUsed": 5.1,
+      "score": 0,
+      "message": "程序异常退出：SIGSEGV（段错误）"
+    }
+  ]
+}

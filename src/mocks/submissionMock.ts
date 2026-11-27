@@ -52,9 +52,9 @@ function createResponse<T>(
   }
 }
 
-/** 根据 submissionId 模拟不同终态（覆盖多种评测状态展示） */
+/** 根据 submissionId 模拟不同终态（覆盖全部 7 种终态展示） */
 function mockFinalStatus(submissionId: number): JudgeStatus {
-  switch (submissionId % 5) {
+  switch (submissionId % 7) {
     case 0:
       return 'accepted'
     case 1:
@@ -62,9 +62,13 @@ function mockFinalStatus(submissionId: number): JudgeStatus {
     case 2:
       return 'time_limit_exceeded'
     case 3:
+      return 'memory_limit_exceeded'
+    case 4:
       return 'runtime_error'
-    default:
+    case 5:
       return 'compile_error'
+    default:
+      return 'system_error'
   }
 }
 

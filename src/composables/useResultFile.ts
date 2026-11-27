@@ -1,7 +1,7 @@
 import { ref, onScopeDispose } from 'vue'
 import type { AxiosResponse } from 'axios'
-import { requestBlob } from '@/api/http'
-import { getSubmissionStatus } from '@/api/submissions'
+import { normalizeApiUrl, requestBlob } from '@/api/http'
+import { getSubmissionStatus, getSubmissionStatusByUrl } from '@/api/submissions'
 import {
   downloadBlob,
   extractBlobError,
@@ -100,8 +100,9 @@ export function useResultFile() {
       }
 
       try {
-        // 预留 statusUrl 扩展点：当前统一走 REST 状态接口（statusUrl 完整地址由 request 自动拼接）
-        const data = await getSubmissionStatus(options.submissionId)
+        const data = options.statusUrl
+          ? await getSubmissionStatusByUrl(options.statusUrl)
+          : await getSubmissionStatus(options.submissionId)
         status.value = data.status
         progress.value = data.progress ?? progress.value
         options.onStatusChange?.(data.status, data.progress)
@@ -126,7 +127,9 @@ export function useResultFile() {
     loading.value = true
     error.value = null
     try {
-      const url = resultFileUrl ?? `/submissions/${submissionId}/result-file`
+      const url = resultFileUrl
+        ? normalizeApiUrl(resultFileUrl)
+        : `/submissions/${submissionId}/result-file`
       // 统一 responseType: 'blob'；静默错误由本 composable 统一处理
       const response: AxiosResponse<Blob> = await requestBlob({ url, method: 'GET', silent: true })
       await handleResultBlob(response, submissionId)

@@ -1,5 +1,5 @@
 import type { AxiosProgressEvent } from 'axios'
-import { request } from './http'
+import { normalizeApiUrl, request } from './http'
 import type {
   JudgeStatus,
   PageQuery,
@@ -80,6 +80,15 @@ export function getSubmission(id: number): Promise<Submission> {
 export function getSubmissionStatus(id: number): Promise<SubmissionStatusData> {
   return request<SubmissionStatusData>({
     url: `/submissions/${id}/status`,
+    method: 'GET',
+    silent: true,
+  })
+}
+
+/** 按后端返回的 statusUrl 轮询状态（优先使用后端地址；silent 避免轮询期间频繁弹全局错误） */
+export function getSubmissionStatusByUrl(url: string): Promise<SubmissionStatusData> {
+  return request<SubmissionStatusData>({
+    url: normalizeApiUrl(url),
     method: 'GET',
     silent: true,
   })

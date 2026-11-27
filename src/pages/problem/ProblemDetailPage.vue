@@ -58,14 +58,17 @@
       <aside class="problem-editor">
         <div class="qwoj-card editor-panel">
           <div class="editor-panel__header">
-            <el-select v-model="language" class="language-select">
-              <el-option
-                v-for="lang in problem.languages"
-                :key="lang"
-                :label="LANGUAGE_LABELS[lang]"
-                :value="lang"
-              />
-            </el-select>
+            <div class="editor-panel__tools">
+              <el-select v-model="language" class="language-select">
+                <el-option
+                  v-for="lang in problem.languages"
+                  :key="lang"
+                  :label="LANGUAGE_LABELS[lang]"
+                  :value="lang"
+                />
+              </el-select>
+              <el-button @click="openFilePicker">导入文件</el-button>
+            </div>
             <el-button
               type="primary"
               :loading="uploading"
@@ -75,12 +78,28 @@
               提交评测
             </el-button>
           </div>
-          <CodeEditor v-model="code" :language="language" class="code-editor" />
+          <input
+            ref="fileInputEl"
+            type="file"
+            accept=".cpp,.cc,.cxx,.c,.py"
+            class="file-input--hidden"
+            @change="onFileChange"
+          />
+          <div
+            class="editor-panel__body"
+            @dragover="onDragOver"
+            @dragenter="onDragEnter"
+            @dragleave="onDragLeave"
+            @drop="onDrop"
+          >
+            <CodeEditor v-model="code" :language="language" class="code-editor" />
+            <div v-if="dragging" class="editor-panel__drop-overlay">松开以导入代码文件</div>
+          </div>
         </div>
 
         <!-- 提交进度与结果 -->
         <div
-          v-if="submitting || polling || judgeResult || fileResult || resultError"
+          v-if="submitting || polling || judgeResult || fileResult || resultError || uploadError"
           class="qwoj-card result-panel"
         >
           <div v-if="submitting || polling" class="result-panel__pending">
@@ -102,6 +121,13 @@
             <el-button type="primary" @click="downloadResult">下载结果文件</el-button>
           </div>
 
+          <div v-else-if="uploadError" class="result-panel__error">
+            <el-alert :title="`上传失败：${uploadError}`" type="error" :closable="false" show-icon />
+            <el-button class="result-panel__retry" type="primary" @click="handleSubmit">
+              重试上传
+            </el-button>
+          </div>
+
           <el-alert v-if="resultError" :title="resultError" type="error" :closable="false" />
         </div>
       </aside>
@@ -115,6 +141,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getProblem } from '@/api'
 import { useSubmissionFlow } from '@/composables/useSubmissionFlow'
+import { useCodeFileInput } from '@/composables/useCodeFileInput'
 import CodeEditor from '@/components/CodeEditor.vue'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 import DifficultyTag from '@/components/DifficultyTag.vue'
@@ -145,11 +172,15 @@ if __name__ == '__main__':
 
 const route = useRoute()
 const flow = useSubmissionFlow()
+const fileInput = useCodeFileInput()
+const fileInputEl = ref<HTMLInputElement | null>(null)
+const { dragging, error: fileError } = fileInput
 
 // 解构为顶层 ref，模板中自动解包（嵌套 ref 在模板中不会自动解包，会触发 vue-tsc 类型错误）
 const {
   uploading,
   uploadProgress,
+  uploadError,
   polling,
   resultProgress,
   judgeResult,
@@ -209,6 +240,59 @@ async function handleSubmit() {
 function cancelSubmit() {
   if (uploading.value) cancelUpload()
   else cancelResult()
+}
+
+function openFilePicker() {
+  fileInputEl.value?.click()
+}
+
+function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const selected = input.files?.[0]
+  if (selected) void importFile(selected)
+  input.value = ''
+}
+
+let dragDepth = 0
+
+function onDragOver(event: DragEvent) {
+  event.preventDefault()
+}
+
+function onDragEnter(event: DragEvent) {
+  event.preventDefault()
+  dragDepth += 1
+  dragging.value = true
+}
+
+function onDragLeave(event: DragEvent) {
+  event.preventDefault()
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) dragging.value = false
+}
+
+function onDrop(event: DragEvent) {
+  event.preventDefault()
+  dragDepth = 0
+  dragging.value = false
+  const dropped = event.dataTransfer?.files?.[0]
+  if (dropped) void importFile(dropped)
+}
+
+async function importFile(selectedFile: File) {
+  const result = await fileInput.handleFile(selectedFile)
+  if (!result) {
+    if (fileError.value) ElMessage.error(fileError.value)
+    return
+  }
+  code.value = result.content
+  const supported = problem.value?.languages ?? []
+  if (supported.includes(result.language)) {
+    language.value = result.language
+  } else {
+    ElMessage.warning(`该题暂不支持 ${LANGUAGE_LABELS[result.language]}，已保留当前语言`)
+  }
+  ElMessage.success(`已导入 ${result.fileName}`)
 }
 
 onMounted(fetchProblem)
@@ -298,6 +382,36 @@ onMounted(fetchProblem)
   height: 420px;
 }
 
+.editor-panel__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-panel__body {
+  position: relative;
+}
+
+.editor-panel__drop-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--qwoj-primary-light-bg);
+  border: 2px dashed var(--qwoj-primary);
+  border-radius: var(--qwoj-radius-md);
+  color: var(--qwoj-primary);
+  font-size: var(--qwoj-font-size-body);
+  font-weight: 500;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.file-input--hidden {
+  display: none;
+}
+
 .result-panel {
   margin-top: 16px;
 }
@@ -317,6 +431,16 @@ onMounted(fetchProblem)
 
 .result-panel__file p {
   margin: 0 0 12px;
+}
+
+.result-panel__error {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.result-panel__retry {
+  align-self: flex-start;
 }
 
 @media (max-width: 1024px) {
