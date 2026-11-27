@@ -205,6 +205,7 @@ export function useResultFile() {
 
   function reset(): void {
     clearTimer()
+    disposed = false
     loading.value = false
     polling.value = false
     status.value = null
@@ -212,6 +213,15 @@ export function useResultFile() {
     judgeResult.value = null
     fileResult.value = null
     error.value = null
+  }
+
+  /** 取消当前轮询/获取（可再次 reset 后复用） */
+  function cancel(): void {
+    disposed = true
+    clearTimer()
+    wake()
+    polling.value = false
+    loading.value = false
   }
 
   /** 组件卸载清理：停止轮询、唤醒挂起的延时 */
@@ -236,6 +246,7 @@ export function useResultFile() {
     fetchResult,
     download,
     reset,
+    cancel,
     dispose,
   }
 }

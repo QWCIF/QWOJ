@@ -1,6 +1,7 @@
 import type { AxiosProgressEvent } from 'axios'
 import { request } from './http'
 import type {
+  JudgeStatus,
   PageQuery,
   PageResult,
   Submission,
@@ -8,6 +9,13 @@ import type {
   SubmissionUploadData,
   SubmissionUploadPayload,
 } from '@/types'
+
+/** 提交记录查询参数 */
+export interface SubmissionQuery extends PageQuery {
+  problemId?: number
+  username?: string
+  status?: JudgeStatus
+}
 
 /** 上传回调（取消 + 进度） */
 export interface UploadCallbacks {
@@ -59,7 +67,7 @@ export function uploadSubmissionJson(
 }
 
 /** 提交记录列表 */
-export function getSubmissions(params: PageQuery): Promise<PageResult<Submission>> {
+export function getSubmissions(params: SubmissionQuery): Promise<PageResult<Submission>> {
   return request<PageResult<Submission>>({ url: '/submissions', method: 'GET', params })
 }
 
@@ -75,4 +83,9 @@ export function getSubmissionStatus(id: number): Promise<SubmissionStatusData> {
     method: 'GET',
     silent: true,
   })
+}
+
+/** 删除提交记录（管理后台） */
+export function deleteSubmission(id: number): Promise<void> {
+  return request<void>({ url: `/submissions/${id}`, method: 'DELETE' })
 }

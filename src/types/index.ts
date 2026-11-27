@@ -227,6 +227,47 @@ export interface FileResult<T = unknown> {
   blob: Blob
 }
 
+/** 题目创建/更新载荷（管理后台） */
+export interface ProblemUpsertPayload {
+  title: string
+  difficulty: ProblemDifficulty
+  tags: string[]
+  timeLimit: number
+  memoryLimit: number
+  description: string
+  inputFormat: string
+  outputFormat: string
+  samples: ProblemSample[]
+  hint?: string
+  source?: string
+  languages: Language[]
+}
+
+/** 比赛创建/更新载荷（管理后台） */
+export interface ContestUpsertPayload {
+  title: string
+  description: string
+  startTime: string
+  endTime: string
+  problemIds: number[]
+}
+
+/** 公告创建/更新载荷（管理后台） */
+export interface AnnouncementUpsertPayload {
+  title: string
+  content: string
+  pinned: boolean
+}
+
+/** 用户创建/更新载荷（管理后台） */
+export interface UserUpsertPayload {
+  username: string
+  nickname: string
+  email?: string
+  role: UserRole
+  password?: string
+}
+
 /** 语言显示名映射 */
 export const LANGUAGE_LABELS: Record<Language, string> = {
   cpp14: 'C++14',

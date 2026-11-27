@@ -88,8 +88,8 @@ const authStore = useAuthStore()
 const activeMenu = computed(() => route.path)
 
 const avatarText = computed(() => {
-  const name = authStore.user?.nickname ?? authStore.user?.username ?? 'A'
-  return name.charAt(0).toUpperCase()
+  const name = authStore.user?.nickname || authStore.user?.username || 'A'
+  return String(name).charAt(0).toUpperCase()
 })
 
 function handleCommand(command: string): void {

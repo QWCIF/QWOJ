@@ -46,6 +46,7 @@ export function useSubmissionFlow() {
     fetchResult: resultFile.fetchResult,
     downloadResult: resultFile.download,
     resetResult: resultFile.reset,
+    cancelResult: resultFile.cancel,
     disposeResult: resultFile.dispose,
 
     // 全流程

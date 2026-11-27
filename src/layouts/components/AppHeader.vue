@@ -120,8 +120,8 @@ const navItems = [
 ]
 
 const avatarText = computed(() => {
-  const name = authStore.user?.nickname ?? authStore.user?.username ?? 'U'
-  return name.charAt(0).toUpperCase()
+  const name = authStore.user?.nickname || authStore.user?.username || 'U'
+  return String(name).charAt(0).toUpperCase()
 })
 
 function isActive(to: string): boolean {
