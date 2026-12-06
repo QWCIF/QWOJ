@@ -8,11 +8,7 @@ from ..languages import TERMINAL_STATUSES
 
 def _before_freeze(contest, now):
     """Freeze standings only during the contest; reveal them after it ends."""
-    return bool(
-        contest.freeze_at
-        and contest.freeze_at <= now
-        and now < contest.end_time
-    )
+    return bool(contest.freeze_at and contest.freeze_at <= now and now < contest.end_time)
 
 
 def _valid_submission(sub, contest, user_ids, problem_ids, now, frozen):
@@ -68,7 +64,6 @@ def contest_rank(contest_id, now=None):
     problem_ids = {p.id for p in problems}
 
     registrations = ContestParticipant.query.filter_by(contest_id=contest_id).all()
-    # Empty registration list is intentionally an open contest, matching submission validation.
     user_ids = {r.user_id for r in registrations}
     if not user_ids:
         user_ids = {
@@ -126,8 +121,6 @@ def contest_rank(contest_id, now=None):
             "_last": last_time,
         })
 
-    # Stable IOI tie break: total score descending, latest best-score time ascending,
-    # then user id. `None` sorts after participants with a scored submission.
     rows.sort(key=lambda row: (-row["totalScore"], row["_last"] is None, row["_last"], row["userId"]))
     for index, row in enumerate(rows, start=1):
         row["rank"] = index
@@ -136,7 +129,7 @@ def contest_rank(contest_id, now=None):
     return {
         "contestId": contest_id,
         "format": contest.format,
-        "problems": [{"id": p.id, "title": p.title} for p in problems],
+        "problems": [{"id": p.id, "title": p.title, "points": p.points or 100} for p in problems],
         "rows": rows,
         "updatedAt": iso(now),
         "frozen": frozen,
