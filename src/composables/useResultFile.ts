@@ -9,23 +9,17 @@ import {
   parseContentDispositionFileName,
   readBlobAsJson,
 } from '@/utils/file'
-import type { FileResult, JudgeResult, JudgeStatus } from '@/types'
+import type { FileResult, JudgeCase, JudgeResult, JudgeStatus } from '@/types'
 
 export interface ResultFileOptions {
   submissionId: number
-  /** 后端返回的轮询地址（可选，优先使用；否则走 /submissions/:id/status） */
   statusUrl?: string
-  /** 后端返回的结果文件地址（可选，优先使用；否则走 /submissions/:id/result-file） */
   resultFileUrl?: string
-  /** 轮询间隔（毫秒） */
   pollInterval?: number
-  /** 轮询超时（毫秒） */
   pollTimeout?: number
-  /** 状态变化回调（供 UI 更新 Pending/Judging） */
   onStatusChange?: (status: JudgeStatus, progress?: number) => void
 }
 
-/** 终态集合（这些状态无需再轮询） */
 const TERMINAL_STATUSES: JudgeStatus[] = [
   'accepted',
   'wrong_answer',
@@ -36,16 +30,60 @@ const TERMINAL_STATUSES: JudgeStatus[] = [
   'system_error',
 ]
 
-/** 判断是否为评测终态 */
+const QWOI_VERDICTS: Record<string, JudgeStatus> = {
+  AC: 'accepted',
+  WA: 'wrong_answer',
+  TLE: 'time_limit_exceeded',
+  MLE: 'memory_limit_exceeded',
+  RE: 'runtime_error',
+  CE: 'compile_error',
+  IE: 'system_error',
+  pending: 'pending',
+  judging: 'judging',
+  accepted: 'accepted',
+  wrong_answer: 'wrong_answer',
+  time_limit_exceeded: 'time_limit_exceeded',
+  memory_limit_exceeded: 'memory_limit_exceeded',
+  runtime_error: 'runtime_error',
+  compile_error: 'compile_error',
+  system_error: 'system_error',
+}
+
+function mapStatus(value: unknown): JudgeStatus {
+  return typeof value === 'string' ? QWOI_VERDICTS[value] ?? 'system_error' : 'system_error'
+}
+
+/** 将 QWOI result.json 转为现有结果组件使用的数据结构。 */
+function normalizeJudgeResult(value: unknown): JudgeResult {
+  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  const rawTests = Array.isArray(raw.tests) ? raw.tests : []
+  const cases: JudgeCase[] = rawTests.map((item, index) => {
+    const test = item && typeof item === 'object' ? (item as Record<string, unknown>) : {}
+    return {
+      name: String(test.name ?? `test-${index + 1}`),
+      status: mapStatus(test.verdict ?? test.status),
+      timeUsed: Number(test.time_ms ?? test.timeUsed ?? 0),
+      memoryUsed: Number(test.mem_kb ?? 0) / 1024 || Number(test.memoryUsed ?? 0),
+      score: Number(test.score ?? 0),
+    }
+  })
+
+  return {
+    submissionId: Number(raw.submissionId ?? raw.submission_id ?? 0),
+    status: mapStatus(raw.verdict ?? raw.status),
+    score: Number(raw.score ?? 0),
+    timeUsed: Number(raw.max_time_ms ?? raw.timeUsed ?? raw.time_ms ?? 0),
+    memoryUsed: Number(raw.max_mem_kb ?? 0) / 1024 || Number(raw.memoryUsed ?? 0),
+    message: String(raw.message ?? raw.compile_msg ?? raw.verdict ?? ''),
+    cases,
+    compileOutput: typeof raw.compile_msg === 'string' ? raw.compile_msg : undefined,
+  }
+}
+
 export function isTerminalStatus(status: JudgeStatus): boolean {
   return TERMINAL_STATUSES.includes(status)
 }
 
-/**
- * 结果文件获取 composable
- * 完整流程：轮询状态 → 终态后 GET 结果文件 → 按 Content-Type 解析为 JudgeResult 或触发下载。
- * 支持轮询超时、AbortController 取消、组件卸载清理。
- */
 export function useResultFile() {
   const loading = ref(false)
   const polling = ref(false)
@@ -66,7 +104,6 @@ export function useResultFile() {
     }
   }
 
-  /** 可被 dispose 主动唤醒的延时 */
   function sleep(ms: number): Promise<void> {
     return new Promise((resolve) => {
       resolveSleep = resolve
@@ -83,54 +120,46 @@ export function useResultFile() {
     resolveSleep = null
   }
 
-  /** 轮询状态直至终态，返回是否成功进入终态 */
   async function pollStatus(options: ResultFileOptions): Promise<boolean> {
     polling.value = true
     error.value = null
-
     const interval = options.pollInterval ?? 1500
-    const timeout = options.pollTimeout ?? 60_000
+    const timeout = options.pollTimeout ?? 15 * 60_000
     const start = Date.now()
 
     while (!disposed) {
       if (Date.now() - start > timeout) {
-        error.value = '评测超时，请稍后手动刷新查看结果'
+        error.value = '评测仍未完成，请稍后刷新提交结果'
         polling.value = false
         return false
       }
-
       try {
         const data = options.statusUrl
-          ? await getSubmissionStatusByUrl(options.statusUrl)
+          ? await getSubmissionStatusByUrl(normalizeApiUrl(options.statusUrl))
           : await getSubmissionStatus(options.submissionId)
         status.value = data.status
         progress.value = data.progress ?? progress.value
         options.onStatusChange?.(data.status, data.progress)
-
         if (isTerminalStatus(data.status)) {
           polling.value = false
           return true
         }
       } catch {
-        // 轮询失败静默，等待下一轮重试
+        // 暂时性 GitHub Actions/API 错误静默重试。
       }
-
       await sleep(interval)
     }
-
     polling.value = false
     return false
   }
 
-  /** 获取并解析结果文件（Blob） */
   async function fetchResult(submissionId: number, resultFileUrl?: string): Promise<void> {
     loading.value = true
     error.value = null
     try {
       const url = resultFileUrl
         ? normalizeApiUrl(resultFileUrl)
-        : `/submissions/${submissionId}/result-file`
-      // 统一 responseType: 'blob'；静默错误由本 composable 统一处理
+        : `/judge/submissions/${submissionId}/result`
       const response: AxiosResponse<Blob> = await requestBlob({ url, method: 'GET', silent: true })
       await handleResultBlob(response, submissionId)
     } catch (e) {
@@ -148,22 +177,17 @@ export function useResultFile() {
     const disposition = typeof rawDisposition === 'string' ? rawDisposition : ''
 
     if (isJsonContentType(contentType)) {
-      // JSON 评测结果：UTF-8 解码后 JSON.parse 展示
-      const json = await readBlobAsJson<JudgeResult>(blob)
-      judgeResult.value = json
-      status.value = json.status
+      const json = await readBlobAsJson<unknown>(blob)
+      judgeResult.value = normalizeJudgeResult(json)
+      status.value = judgeResult.value.status
       progress.value = 100
       fileResult.value = null
       return
     }
 
-    // 非 JSON：作为文件下载，解析文件名
     const fileName =
       parseContentDispositionFileName(disposition) ?? `submission-${submissionId}.out`
-    if (!disposition) {
-      // 跨域读不到 Content-Disposition 时使用默认文件名并提示（Flask 需配置 Access-Control-Expose-Headers）
-      console.warn('[QWOJ] 未读取到 Content-Disposition 响应头，使用默认文件名')
-    }
+    if (!disposition) console.warn('[QWOJ] 未读取到 Content-Disposition 响应头，使用默认文件名')
     fileResult.value = {
       data: null as unknown as JudgeResult,
       fileName,
@@ -174,17 +198,13 @@ export function useResultFile() {
   }
 
   async function handleResultError(e: unknown): Promise<void> {
-    // 错误响应也可能是 Blob，需读取文本并尝试解析 JSON 错误信息
     const axiosError = e as { response?: { data?: unknown }; message?: string }
     const blob = axiosError.response?.data
-    if (blob instanceof Blob) {
-      error.value = await extractBlobError(blob, '获取结果文件失败')
-    } else {
-      error.value = axiosError.message ?? '获取结果文件失败'
-    }
+    error.value = blob instanceof Blob
+      ? await extractBlobError(blob, '获取评测结果失败')
+      : axiosError.message ?? '获取评测结果失败'
   }
 
-  /** 完整流程：轮询 → 获取结果文件 */
   async function run(options: ResultFileOptions): Promise<void> {
     reset()
     loading.value = true
@@ -193,19 +213,12 @@ export function useResultFile() {
       loading.value = false
       return
     }
-    if (reachedTerminal) {
-      await fetchResult(options.submissionId, options.resultFileUrl)
-    } else {
-      loading.value = false
-    }
+    if (reachedTerminal) await fetchResult(options.submissionId, options.resultFileUrl)
+    else loading.value = false
   }
 
-  /** 下载当前结果文件（仅 fileResult 场景可用） */
   function download(): void {
-    if (fileResult.value) {
-      const { blob, fileName } = fileResult.value
-      downloadBlob(blob, fileName)
-    }
+    if (fileResult.value) downloadBlob(fileResult.value.blob, fileResult.value.fileName)
   }
 
   function reset(): void {
@@ -220,7 +233,6 @@ export function useResultFile() {
     error.value = null
   }
 
-  /** 取消当前轮询/获取（可再次 reset 后复用） */
   function cancel(): void {
     disposed = true
     clearTimer()
@@ -229,14 +241,12 @@ export function useResultFile() {
     loading.value = false
   }
 
-  /** 组件卸载清理：停止轮询、唤醒挂起的延时 */
   function dispose(): void {
     disposed = true
     clearTimer()
     wake()
   }
 
-  // 在组件 setup 作用域内自动注册卸载清理
   onScopeDispose(dispose)
 
   return {
