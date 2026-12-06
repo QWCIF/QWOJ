@@ -35,8 +35,7 @@ def list_users():
     keyword = request.args.get("keyword", "").strip()
     if keyword:
         like = "%" + keyword + "%"
-        query = query.filter(db.or_(User.username.like(like), User.nickname.like(like),
-                                    User.real_name.like(like), User.student_no.like(like)))
+        query = query.filter(db.or_(User.username.like(like), User.nickname.like(like), User.real_name.like(like), User.student_no.like(like)))
     if request.args.get("role"):
         role = request.args["role"]
         if role not in VALID_ROLES:
@@ -73,8 +72,7 @@ def update_user(user_id):
     if user is None:
         raise ApiError("用户不存在", 1, 404)
     data = request.get_json(silent=True) or {}
-    mapping = {"nickname": "nickname", "realName": "real_name", "studentNo": "student_no",
-               "className": "class_name", "email": "email"}
+    mapping = {"nickname": "nickname", "realName": "real_name", "studentNo": "student_no", "className": "class_name", "email": "email"}
     for key, attr in mapping.items():
         if key in data:
             setattr(user, attr, str(data[key] or "").strip())
@@ -128,24 +126,31 @@ def import_users():
     if not reader.fieldnames:
         raise ApiError("CSV 缺少表头")
     created = skipped = 0
-    for row in reader:
-        username_raw = row.get("username") or row.get("用户名") or ""
-        if not username_raw.strip():
-            continue
-        username = _validate_username(username_raw)
-        if User.query.filter_by(username=username).first():
-            skipped += 1
-            continue
-        password = (row.get("password") or "123456").strip()
-        if len(password) < 6:
-            raise ApiError("CSV 中所有密码必须至少 6 位")
-        user = User(username=username, password_hash=generate_password_hash(password),
-                    nickname=(row.get("nickname") or row.get("姓名") or username).strip(),
-                    real_name=(row.get("real_name") or row.get("姓名") or "").strip(),
-                    student_no=(row.get("student_no") or row.get("学号") or "").strip(),
-                    class_name=(row.get("class_name") or row.get("班级") or "").strip(),
-                    email=(row.get("email") or "").strip(), role=_validate_role(row.get("role")))
-        db.session.add(user)
-        created += 1
-    db.session.commit()
+    seen = set()
+    try:
+        for row in reader:
+            username_raw = row.get("username") or row.get("用户名") or ""
+            if not username_raw.strip():
+                continue
+            username = _validate_username(username_raw)
+            if username in seen or User.query.filter_by(username=username).first():
+                skipped += 1
+                seen.add(username)
+                continue
+            seen.add(username)
+            password = (row.get("password") or "123456").strip()
+            if len(password) < 6:
+                raise ApiError("CSV 中所有密码必须至少 6 位")
+            user = User(username=username, password_hash=generate_password_hash(password),
+                        nickname=(row.get("nickname") or row.get("姓名") or username).strip(),
+                        real_name=(row.get("real_name") or row.get("姓名") or "").strip(),
+                        student_no=(row.get("student_no") or row.get("学号") or "").strip(),
+                        class_name=(row.get("class_name") or row.get("班级") or "").strip(),
+                        email=(row.get("email") or "").strip(), role=_validate_role(row.get("role")))
+            db.session.add(user)
+            created += 1
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
     return ok({"created": created, "skipped": skipped}, "导入完成")

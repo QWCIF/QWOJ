@@ -17,6 +17,7 @@ def create_app(config_object=None):
     elif config_object is not None:
         app.config.from_object(config_object)
 
+    Config.validate(app.config)
     os.makedirs(app.instance_path, exist_ok=True)
 
     db.init_app(app)
@@ -34,7 +35,11 @@ def create_app(config_object=None):
         from .seed import ensure_seed
         ensure_seed()
 
-    if app.config.get("JUDGE_ENABLED") and not app.config.get("TESTING"):
+    if (
+        app.config.get("JUDGE_ENABLED")
+        and app.config.get("JUDGE_WORKER_ENABLED")
+        and not app.config.get("TESTING")
+    ):
         from .services.judge_worker import start_worker
         start_worker(app)
 

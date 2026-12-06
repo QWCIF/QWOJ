@@ -7,11 +7,13 @@ from flask import current_app
 from ..extensions import db
 from ..models import Problem, Submission
 from ..utils import utcnow
-from ..languages import (
-    ALL_FRONTEND_LANGUAGES,
-    LANG_DIR_TO_FRONTEND,
-)
+from ..languages import LANG_DIR_TO_FRONTEND
 from .github_client import GitHubClient, GitHubError
+
+# QWOJ's editor and submit flow currently expose these two languages.
+# Do not advertise languages that its client cannot select/submit correctly.
+SUPPORTED_FRONTEND_LANGUAGES = ("cpp14", "python3")
+LANGUAGE_DIR_TO_FRONTEND = {"cpp": "cpp14", "cpp14": "cpp14", "py": "python3"}
 
 
 def _stable_id(task_key):
@@ -27,7 +29,7 @@ def _stable_id(task_key):
 
 def _section(md, names):
     for name in names:
-        pattern = r"(?m)^#{1,6}\s*" + re.escape(name) + r"\s*\n(.*?)(?=^#{1,6}\s|\Z)"
+        pattern = r"(?m)^#{1,6}\\s*" + re.escape(name) + r"\\s*\\n(.*?)(?=^#{1,6}\\s|\\Z)"
         match = re.search(pattern, md, re.S)
         if match:
             return match.group(1).strip()
@@ -37,31 +39,22 @@ def _section(md, names):
 def parse_statement(md):
     if not md:
         return "", "", "", []
-    samples = []
-    for block in re.finditer(r"```[a-zA-Z0-9_-]*\s*\n(.*?)```", md, re.S):
-        samples.append(block.group(1).strip())
-    paired = []
-    for i in range(0, len(samples) - 1, 2):
-        paired.append({"input": samples[i], "output": samples[i + 1]})
-    return (
-        md,
-        _section(md, ["输入格式", "输入"]),
-        _section(md, ["输出格式", "输出"]),
-        paired,
-    )
+    samples = [block.group(1).strip() for block in re.finditer(r"```[a-zA-Z0-9_-]*\\s*\\n(.*?)```", md, re.S)]
+    paired = [{"input": samples[i], "output": samples[i + 1]} for i in range(0, len(samples) - 1, 2)]
+    return md, _section(md, ["输入格式", "输入"]), _section(md, ["输出格式", "输出"]), paired
 
 
 def _pick_limit(limits, key, fallback):
     if not isinstance(limits, dict):
         return fallback
-    for lang in ("cpp", "cpp14", "c", "java", "py"):
+    for lang in ("cpp14", "cpp", "py"):
         value = limits.get(lang)
         if isinstance(value, dict) and value.get(key):
             return value[key]
     return fallback
 
 
-def _upsert_task(task_key, paths, languages, meta, statement, test_count):
+def _upsert_task(task_key, paths, languages, meta, statement):
     problem = Problem.query.filter_by(task_key=task_key).first()
     if problem is None:
         problem = Problem(id=_stable_id(task_key), task_key=task_key)
@@ -81,13 +74,12 @@ def _upsert_task(task_key, paths, languages, meta, statement, test_count):
     problem.set_json("samples_json", samples)
     problem.hint = str(meta.get("hint") or "")
     problem.source = str(meta.get("source") or "")
-    problem.set_json("languages_json", languages)
+    problem.set_json("languages_json", sorted(set(languages)))
     problem.repo_path = paths[0]
     problem.judge_mode = str(meta.get("judge_mode") or ("ioi" if meta.get("subtasks") else "oi"))
     problem.set_json("subtasks_json", meta.get("subtasks") or [])
     problem.set_json("meta_json", meta)
     problem.synced_at = utcnow()
-    problem.test_count = test_count if hasattr(problem, "test_count") else None
     return problem
 
 
@@ -99,7 +91,6 @@ def sync_problems():
     repo = cfg["PROBLEMS_REPO"]
     ref = cfg["PROBLEMS_REF"]
     client = GitHubClient(token)
-
     root = client.contents(repo, "", ref)
     if not isinstance(root, list):
         raise GitHubError("题库根目录读取失败", 500)
@@ -111,52 +102,60 @@ def sync_problems():
         name = entry.get("name", "")
         if not name or name.startswith("."):
             continue
-        if name in LANG_DIR_TO_FRONTEND:
+        if name in LANGUAGE_DIR_TO_FRONTEND:
             children = client.contents(repo, name, ref)
             if not isinstance(children, list):
                 continue
             for child in children:
                 if child.get("type") != "dir":
                     continue
-                item = tasks.setdefault(child["name"], {"paths": [], "languages": []})
+                item = tasks.setdefault(child["name"], {"paths": [], "languages": set(), "shared": False})
                 item["paths"].append(name + "/" + child["name"])
-                item["languages"].append(LANG_DIR_TO_FRONTEND[name])
+                language = LANGUAGE_DIR_TO_FRONTEND.get(name)
+                if language:
+                    item["languages"].add(language)
         else:
             children = client.contents(repo, name, ref)
             if not isinstance(children, list):
                 continue
-            names = {c.get("name") for c in children}
+            names = {child.get("name") for child in children}
             if "meta.yml" in names or "tests" in names:
-                item = tasks.setdefault(name, {"paths": [], "languages": []})
-                item["paths"].append(name)
+                item = tasks.setdefault(name, {"paths": [], "languages": set(), "shared": False})
+                item["paths"].insert(0, name)
                 item["shared"] = True
 
     synced = 0
     for task_key, item in tasks.items():
         paths = item["paths"]
+        if item["shared"]:
+            languages = set(SUPPORTED_FRONTEND_LANGUAGES)
+        else:
+            languages = item["languages"]
         meta = {}
         statement = ""
-        test_count = 0
         base_path = paths[0]
         try:
             meta = yaml.safe_load(client.file_text(repo, base_path + "/meta.yml", ref)) or {}
+            if not isinstance(meta, dict):
+                raise GitHubError("题目 meta.yml 顶层必须是对象", 422)
         except GitHubError:
-            meta = {}
-        for candidate in (base_path + "/" + task_key + ".md", base_path + "/README.md"):
+            # Missing per-language metadata is allowed only if another path provides it.
+            for candidate in paths[1:]:
+                try:
+                    meta = yaml.safe_load(client.file_text(repo, candidate + "/meta.yml", ref)) or {}
+                    if isinstance(meta, dict):
+                        break
+                except GitHubError:
+                    continue
+        for candidate in [path + "/" + task_key + ".md" for path in paths] + [path + "/README.md" for path in paths]:
             try:
                 statement = client.file_text(repo, candidate, ref)
                 break
             except GitHubError:
                 continue
-        try:
-            test_files = client.contents(repo, base_path + "/tests", ref)
-            if isinstance(test_files, list):
-                test_count = len([f for f in test_files if str(f.get("name", "")).endswith(".in")])
-        except GitHubError:
-            test_count = 0
-
-        languages = ALL_FRONTEND_LANGUAGES if item.get("shared") else sorted(set(item["languages"]))
-        _upsert_task(task_key, paths, languages, meta, statement, test_count)
+        if not languages:
+            continue
+        _upsert_task(task_key, paths, languages, meta, statement)
         synced += 1
 
     db.session.commit()
