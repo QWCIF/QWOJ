@@ -2,7 +2,7 @@ from flask import Blueprint, request
 from sqlalchemy import or_
 
 from ..extensions import db
-from ..models import Problem, Submission, User
+from ..models import Problem
 from ..serializers import problem_detail, problem_dict
 from ..utils import ApiError, admin_required, ok, page_args, paginated
 from ..services.problem_repo import sync_problems
@@ -39,53 +39,33 @@ def get_problem(problem_id):
 @bp.post("/sync")
 def sync():
     admin_required()
-    result = sync_problems()
+    try:
+        result = sync_problems()
+    except Exception:
+        db.session.rollback()
+        raise
     return ok(result, "题库同步完成")
 
 
+# qwoi-problems is the authoritative source. Keep compatibility routes so older
+# admin clients receive an explicit explanation rather than mutating local copies.
 @bp.post("")
 def create_problem():
     admin_required()
-    data = request.get_json(silent=True) or {}
-    task_key = str(data.get("taskKey") or "").strip()
-    if not task_key:
-        raise ApiError("taskKey 不能为空")
-    if Problem.query.filter_by(task_key=task_key).first():
-        raise ApiError("题目已存在")
-    from ..services.problem_repo import _stable_id
-    problem = Problem(id=_stable_id(task_key), task_key=task_key)
-    problem.title = str(data.get("title") or task_key)
-    db.session.add(problem)
-    db.session.commit()
-    return ok(problem_detail(problem), "创建成功")
+    raise ApiError("题目只能在 QWCIF/qwoi-problems 中维护；同步后由 QWOJ 展示", 1, 409)
 
 
 @bp.put("/<int:problem_id>")
 def update_problem(problem_id):
     admin_required()
-    problem = db.session.get(Problem, problem_id)
-    if problem is None:
+    if db.session.get(Problem, problem_id) is None:
         raise ApiError("题目不存在", 1, 404)
-    data = request.get_json(silent=True) or {}
-    for field, attr in (("title", "title"), ("difficulty", "difficulty"), ("description", "description")):
-        if field in data:
-            setattr(problem, attr, str(data[field]))
-    if "timeLimit" in data:
-        problem.time_limit = int(data["timeLimit"])
-    if "memoryLimit" in data:
-        problem.memory_limit = int(data["memoryLimit"])
-    if "tags" in data:
-        problem.set_json("tags_json", data["tags"] or [])
-    db.session.commit()
-    return ok(problem_detail(problem), "更新成功")
+    raise ApiError("题目只能在 QWCIF/qwoi-problems 中修改；请先修改题库再同步", 1, 409)
 
 
 @bp.delete("/<int:problem_id>")
 def delete_problem(problem_id):
     admin_required()
-    problem = db.session.get(Problem, problem_id)
-    if problem is None:
+    if db.session.get(Problem, problem_id) is None:
         raise ApiError("题目不存在", 1, 404)
-    db.session.delete(problem)
-    db.session.commit()
-    return ok(None, "删除成功")
+    raise ApiError("QWOJ 不删除题库中的题目；请在权威题库维护并重新同步", 1, 409)

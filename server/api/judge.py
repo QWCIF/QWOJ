@@ -7,7 +7,7 @@ from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
 
 from ..extensions import db
 from ..languages import FRONTEND_TO_QWOI, QWOI_TO_FRONTEND
-from ..models import Contest, ContestParticipant, ContestProblem, Problem, Submission
+from ..models import Contest, ContestParticipant, ContestProblem, Problem, Submission, User
 from ..utils import ApiError, current_user, ok, utcnow
 from ..services.github_client import GitHubClient, GitHubError
 
@@ -29,27 +29,26 @@ def _check_contest(contest_id, problem, user, language):
         raise ApiError("比赛不存在", 1, 404)
     if contest.status != "running":
         raise ApiError("比赛不在进行中，无法提交")
-    link = ContestProblem.query.filter_by(contest_id=contest_id, problem_id=problem.id).first()
-    if link is None:
+    if ContestProblem.query.filter_by(contest_id=contest_id, problem_id=problem.id).first() is None:
         raise ApiError("该题目不属于这场比赛")
-    participants = ContestParticipant.query.filter_by(contest_id=contest_id).count()
-    if participants and not ContestParticipant.query.filter_by(
+    registration_count = ContestParticipant.query.filter_by(contest_id=contest_id).count()
+    if registration_count and ContestParticipant.query.filter_by(
         contest_id=contest_id, user_id=user.id
-    ).first():
+    ).first() is None:
         raise ApiError("你不在本场比赛的参赛名单中", 403, 403)
-    allowed = contest.languages
-    if allowed and language not in allowed:
+    if contest.languages and language not in contest.languages:
         raise ApiError("本场比赛不允许使用该语言")
     return contest
 
 
 def _can_view(sub):
     verify_jwt_in_request()
-    identity = get_jwt_identity()
-    user_id = int(identity)
+    try:
+        user_id = int(get_jwt_identity())
+    except (TypeError, ValueError):
+        return False
     if sub.user_id == user_id:
         return True
-    from ..models import User
     user = db.session.get(User, user_id)
     return bool(user and user.role == "admin")
 
@@ -67,9 +66,8 @@ def create_submission():
         raise ApiError("题目不存在", 1, 404)
 
     language, qwoi_lang = _normalize_language(data.get("language"))
-    if problem.languages and language not in problem.languages:
+    if not problem.languages or language not in problem.languages:
         raise ApiError("这道题不支持该语言")
-
     contest = None
     if data.get("contestId") not in (None, "", 0):
         try:
@@ -84,12 +82,14 @@ def create_submission():
         raise ApiError("源码不是合法的 base64")
     if not raw:
         raise ApiError("源码为空")
-    if len(raw) > current_app.config["MAX_SOURCE_BYTES"]:
+    if len(raw) > int(current_app.config["MAX_SOURCE_BYTES"]):
         raise ApiError("源码超过大小限制")
     try:
         code = raw.decode("utf-8")
     except UnicodeDecodeError:
         raise ApiError("源码必须是 UTF-8 文本")
+    if not problem.task_key or not problem.task_key.replace("_", "").replace("-", "").isalnum():
+        raise ApiError("题目 task 配置无效", 1, 409)
 
     sub = Submission(
         external_id=uuid.uuid4().hex,
@@ -103,33 +103,34 @@ def create_submission():
     )
     db.session.add(sub)
     db.session.commit()
-
-    payload = {
-        "event_type": "judge",
-        "client_payload": {
-            "lang": qwoi_lang,
-            "task": problem.task_key,
-            "player": "u" + str(user.id),
-            "source_content": encoded,
-            "submission_id": sub.external_id,
-            "problem_repo": current_app.config["PROBLEMS_REPO"],
-            "problem_ref": current_app.config["QWOI_PROBLEM_REF"],
-        },
-    }
-
     if not current_app.config.get("JUDGE_ENABLED"):
         sub.status = "system_error"
+        sub.verdict = "IE"
         sub.error_message = "评测服务已关闭"
         db.session.commit()
     else:
         try:
-            client = GitHubClient(current_app.config["GITHUB_TOKEN"])
-            if not current_app.config["GITHUB_TOKEN"]:
+            token = current_app.config.get("GITHUB_TOKEN")
+            if not token:
                 raise GitHubError("服务端未配置 GitHub token", 0)
-            client.dispatch(current_app.config["QWOI_REPO"], payload)
+            payload = {
+                "event_type": "judge",
+                "client_payload": {
+                    "lang": qwoi_lang,
+                    "task": problem.task_key,
+                    "player": "u" + str(user.id),
+                    "source_content": encoded,
+                    "submission_id": sub.external_id,
+                    "problem_repo": current_app.config["PROBLEMS_REPO"],
+                    "problem_ref": current_app.config.get("QWOI_PROBLEM_REF", "main"),
+                },
+            }
+            GitHubClient(token).dispatch(current_app.config["QWOI_REPO"], payload)
         except GitHubError as exc:
             sub.status = "system_error"
-            sub.error_message = "触发评测失败: " + exc.message[:300]
+            sub.verdict = "IE"
+            sub.error_message = "触发评测失败: " + exc.message[:400]
+            sub.judged_at = utcnow()
             db.session.commit()
             raise ApiError("触发评测失败，请稍后重试", 1, 502)
 
@@ -148,10 +149,8 @@ def submission_status(submission_id):
         raise ApiError("提交不存在", 1, 404)
     if not _can_view(sub):
         raise ApiError("没有权限查看该提交", 403, 403)
-    progress = 100 if sub.status in {
-        "accepted", "wrong_answer", "time_limit_exceeded",
-        "memory_limit_exceeded", "runtime_error", "compile_error", "system_error",
-    } else (50 if sub.status == "judging" else 0)
+    from ..languages import TERMINAL_STATUSES
+    progress = 100 if sub.status in TERMINAL_STATUSES else (50 if sub.status == "judging" else 0)
     return ok({"submissionId": sub.id, "status": sub.status, "progress": progress})
 
 
