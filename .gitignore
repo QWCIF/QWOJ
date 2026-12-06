@@ -34,3 +34,12 @@ pnpm-debug.log*
 # misc
 .DS_Store
 Thumbs.db
+
+# backend
+__pycache__/
+*.pyc
+.pytest_cache/
+instance/
+*.db
+server/instance/
+.env

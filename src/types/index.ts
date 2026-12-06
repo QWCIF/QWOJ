@@ -68,12 +68,11 @@ export interface Problem {
   title: string
   difficulty: ProblemDifficulty
   tags: string[]
-  timeLimit: number // 单位 ms
-  memoryLimit: number // 单位 MB
+  timeLimit: number
+  memoryLimit: number
   acceptedCount: number
   submittedCount: number
-  passRate?: number // 0~1
-  /** 当前用户对该题的作答状态 */
+  passRate?: number
   myStatus?: 'accepted' | 'attempted' | 'none'
 }
 
@@ -97,12 +96,7 @@ export interface ProblemDetail extends Problem {
 /** 比赛状态 */
 export type ContestStatus = 'upcoming' | 'running' | 'ended'
 
-/**
- * 比赛赛制
- * - ioi：每题按最高分累计，实时榜单（当前唯一启用）
- * - acm：过题数 + 罚时，无部分分（预留）
- * - oi：赛后统一评测，按总分（预留）
- */
+/** IOI 为当前已实现的比赛赛制；其他类型仅保留兼容字段。 */
 export type ContestFormat = 'ioi' | 'acm' | 'oi'
 
 /** 比赛 */
@@ -113,10 +107,11 @@ export interface Contest {
   startTime: string
   endTime: string
   status: ContestStatus
-  /** 赛制，默认 ioi */
   format: ContestFormat
   problemIds: number[]
   participantCount?: number
+  languages?: Language[]
+  freezeAt?: string | null
 }
 
 /** 比赛详情 */
@@ -156,9 +151,7 @@ export interface Submission {
   createdAt: string
 }
 
-/**
- * 提交上传载荷（将被组装为 JSON 文件或 JSON body 发送给后端）
- */
+/** 提交上传载荷 */
 export interface SubmissionUploadPayload {
   problemId: number
   contestId?: number
@@ -221,13 +214,9 @@ export interface RankingItem {
 /** 比赛排行榜中某题的成绩单元格（IOI：取该题最高分） */
 export interface ContestRankCell {
   problemId: number
-  /** 该题当前得分（IOI 取历史最高分） */
   score: number
-  /** 该题最佳提交状态，无提交为 none */
   status: JudgeStatus | 'none'
-  /** 取得该成绩（最高分/首个满分）的提交时间，用于分数下方展示 */
   submitTime?: string
-  /** 该题提交次数 */
   attempts: number
 }
 
@@ -239,19 +228,17 @@ export interface ContestRankRow {
   nickname: string
   totalScore: number
   solvedCount: number
-  /** 与表头 problems 顺序一一对应 */
   cells: ContestRankCell[]
 }
 
-/** 比赛排行榜数据（含赛制、表头题目、刷新时间） */
+/** 比赛排行榜数据（题目含分值，供 UI 正确标记满分） */
 export interface ContestRankData {
   contestId: number
   format: ContestFormat
-  /** 表头题目，按比赛题目顺序 */
-  problems: Array<{ id: number; title: string }>
+  problems: Array<{ id: number; title: string; points: number }>
   rows: ContestRankRow[]
-  /** 本次榜单生成时间 */
   updatedAt: string
+  frozen?: boolean
 }
 
 /** 公告 */
@@ -263,9 +250,7 @@ export interface Announcement {
   createdAt: string
 }
 
-/**
- * 文件结果（GET 结果文件解析后的统一结构）
- */
+/** 文件结果 */
 export interface FileResult<T = unknown> {
   data: T
   fileName: string
@@ -273,7 +258,7 @@ export interface FileResult<T = unknown> {
   blob: Blob
 }
 
-/** 题目创建/更新载荷（管理后台） */
+/** 题目创建/更新载荷 */
 export interface ProblemUpsertPayload {
   title: string
   difficulty: ProblemDifficulty
@@ -289,7 +274,7 @@ export interface ProblemUpsertPayload {
   languages: Language[]
 }
 
-/** 比赛创建/更新载荷（管理后台） */
+/** 比赛创建/更新载荷 */
 export interface ContestUpsertPayload {
   title: string
   description: string
@@ -297,16 +282,18 @@ export interface ContestUpsertPayload {
   endTime: string
   format: ContestFormat
   problemIds: number[]
+  languages: Language[]
+  freezeAt: string | null
 }
 
-/** 公告创建/更新载荷（管理后台） */
+/** 公告创建/更新载荷 */
 export interface AnnouncementUpsertPayload {
   title: string
   content: string
   pinned: boolean
 }
 
-/** 用户创建/更新载荷（管理后台） */
+/** 用户创建/更新载荷 */
 export interface UserUpsertPayload {
   username: string
   nickname: string
@@ -337,9 +324,9 @@ export const CONTEST_FORMAT_LABELS: Record<ContestFormat, string> = {
   oi: 'OI 赛制',
 }
 
-/** 赛制说明（用于后台提示与详情页 tooltip） */
+/** 赛制说明 */
 export const CONTEST_FORMAT_DESCRIPTIONS: Record<ContestFormat, string> = {
-  ioi: '每题按历史最高分计入总分，实时榜单，分数下标注达成时间',
+  ioi: '每题按历史最高分计入总分，实时榜单，封榜期间隐藏新提交',
   acm: '按通过题数与罚时排名，无部分分（暂未开放）',
   oi: '赛后统一评测，按总分排名（暂未开放）',
 }
