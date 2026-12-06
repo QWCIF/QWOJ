@@ -139,7 +139,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getProblem } from '@/api'
+import { getRepositoryProblem } from '@/api'
 import { useSubmissionFlow } from '@/composables/useSubmissionFlow'
 import { useCodeFileInput } from '@/composables/useCodeFileInput'
 import CodeEditor from '@/components/CodeEditor.vue'
@@ -206,7 +206,7 @@ async function fetchProblem() {
   error.value = ''
   try {
     const id = Number(route.params.id)
-    const data = await getProblem(id)
+    const data = await getRepositoryProblem(id)
     problem.value = data
     if (data.languages.length) {
       language.value = data.languages.includes('cpp14') ? 'cpp14' : data.languages[0]

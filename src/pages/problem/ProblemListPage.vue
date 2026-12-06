@@ -17,6 +17,8 @@
       </div>
     </div>
 
+    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="load-error" />
+
     <div class="qwoj-card">
       <el-table
         v-loading="loading"
@@ -61,7 +63,7 @@
         </el-table-column>
       </el-table>
 
-      <EmptyState v-if="!loading && !problems.length" description="暂无符合条件的题目" />
+      <EmptyState v-if="!loading && !problems.length && !error" description="暂无符合条件的题目" />
 
       <div class="pagination">
         <el-pagination
@@ -80,7 +82,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getProblems } from '@/api'
+import { getRepositoryProblems } from '@/api'
 import DifficultyTag from '@/components/DifficultyTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { formatPercent } from '@/utils/format'
@@ -88,6 +90,7 @@ import type { Problem } from '@/types'
 
 const router = useRouter()
 const loading = ref(false)
+const error = ref('')
 const problems = ref<Problem[]>([])
 const page = ref(1)
 const pageSize = 10
@@ -96,10 +99,13 @@ const keyword = ref('')
 
 async function fetchProblems() {
   loading.value = true
+  error.value = ''
   try {
-    const data = await getProblems({ page: page.value, pageSize, keyword: keyword.value })
+    const data = await getRepositoryProblems({ page: page.value, pageSize, keyword: keyword.value })
     problems.value = data.items
     total.value = data.total
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '题目列表加载失败'
   } finally {
     loading.value = false
   }
@@ -107,7 +113,7 @@ async function fetchProblems() {
 
 function handleSearch() {
   page.value = 1
-  fetchProblems()
+  void fetchProblems()
 }
 
 function goDetail(row: Problem) {
@@ -142,6 +148,10 @@ onMounted(fetchProblems)
 
 .search-input {
   width: 240px;
+}
+
+.load-error {
+  margin-bottom: 16px;
 }
 
 .problem-table {
