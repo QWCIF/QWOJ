@@ -25,6 +25,16 @@
           <span>{{ contest.participantCount ?? 0 }} 人参与</span>
         </div>
         <div class="contest-header__actions">
+          <el-button
+            v-if="contest.status === 'running'"
+            plain
+            type="primary"
+            :loading="registering"
+            :disabled="contest.registered === true"
+            @click="handleRegister"
+          >
+            {{ contest.registered === true ? '已报名' : '报名参赛' }}
+          </el-button>
           <el-button type="primary" @click="router.push(`/contests/${contest.id}/rank`)">
             查看排行榜
           </el-button>
@@ -57,21 +67,25 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getContest } from '@/api'
+import { ElMessage } from 'element-plus'
+import { getApiErrorMessage, getContest, registerContest } from '@/api'
 import ContestFormatTag from '@/components/ContestFormatTag.vue'
 import ContestStatusTag from '@/components/ContestStatusTag.vue'
 import DifficultyTag from '@/components/DifficultyTag.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageLoading from '@/components/PageLoading.vue'
 import ErrorState from '@/components/ErrorState.vue'
+import { useAuthStore } from '@/stores/auth'
 import { formatCountdown, formatDateTime, formatPercent } from '@/utils/format'
 import type { ContestDetail, Problem } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 const contestId = Number(route.params.id)
 
 const loading = ref(false)
+const registering = ref(false)
 const error = ref('')
 const contest = ref<ContestDetail | null>(null)
 
@@ -89,6 +103,24 @@ async function fetchContest() {
 
 function goProblem(row: Problem) {
   router.push(`/problems/${row.id}?contestId=${contestId}`)
+}
+
+async function handleRegister() {
+  // 未登录先去登录，登录后回到当前比赛详情
+  if (!authStore.isLoggedIn) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  registering.value = true
+  try {
+    await registerContest(contestId)
+    ElMessage.success('报名成功')
+    await fetchContest()
+  } catch (e) {
+    ElMessage.error(getApiErrorMessage(e, '报名失败'))
+  } finally {
+    registering.value = false
+  }
 }
 
 onMounted(fetchContest)
@@ -136,6 +168,12 @@ onMounted(fetchContest)
 
 .contest-announcement {
   margin-top: 16px;
+}
+
+.contest-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .contest-announcement__text {

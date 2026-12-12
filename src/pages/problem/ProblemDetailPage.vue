@@ -12,6 +12,7 @@
         <h1 class="problem-statement__title">{{ problem.title }}</h1>
         <div class="problem-statement__meta">
           <DifficultyTag :difficulty="problem.difficulty" />
+          <el-tag v-if="problem.checker" size="small" type="warning" effect="plain">SPJ</el-tag>
           <span class="problem-statement__limit">时间限制 {{ problem.timeLimit }} ms</span>
           <span class="problem-statement__limit">内存限制 {{ problem.memoryLimit }} MB</span>
         </div>

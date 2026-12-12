@@ -12,7 +12,7 @@
       </div>
       <div class="submission-result__meta-item">
         <span class="submission-result__meta-label">内存</span>
-        <span class="code-font">{{ result.memoryUsed ?? 0 }} MB</span>
+        <span class="code-font">{{ formatMemory(result.memoryUsed) }}</span>
       </div>
     </div>
 
@@ -41,7 +41,7 @@
         </el-table-column>
         <el-table-column label="内存" min-width="90">
           <template #default="{ row }">
-            <span class="code-font">{{ row.memoryUsed }} MB</span>
+            <span class="code-font">{{ formatMemory(row.memoryUsed) }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="score" label="得分" min-width="70" />
@@ -55,6 +55,13 @@ import StatusTag from '@/components/StatusTag.vue'
 import type { JudgeResult } from '@/types'
 
 defineProps<{ result: JudgeResult | null }>()
+
+/** KB 换算后的 MB 可能有很多位小数，统一保留两位 */
+function formatMemory(value?: number | null): string {
+  const mb = Number(value ?? 0)
+  if (!Number.isFinite(mb)) return '0 MB'
+  return `${Math.round(mb * 100) / 100} MB`
+}
 </script>
 
 <style scoped>

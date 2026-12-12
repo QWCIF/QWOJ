@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    // 本地开发可转发到 Flask，避免跨域；若后端已配置 CORS 可移除
+    // 本地开发转发到 FastAPI 后端（python run.py，默认 127.0.0.1:5000）
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:5000',

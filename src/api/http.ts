@@ -109,4 +109,18 @@ export function normalizeApiUrl(url: string): string {
   return url
 }
 
+/**
+ * 从任意错误中提取可展示的提示文案。
+ * 优先使用后端统一信封中的 message，其次 Error.message，最后回退到兜底文案。
+ */
+export function getApiErrorMessage(error: unknown, fallback = '操作失败'): string {
+  if (error instanceof ApiError && error.message) return error.message
+  const data = (error as { response?: { data?: unknown } } | null)?.response?.data as
+    | { message?: unknown }
+    | undefined
+  if (data && typeof data.message === 'string' && data.message) return data.message
+  if (error instanceof Error && error.message) return error.message
+  return fallback
+}
+
 export default http

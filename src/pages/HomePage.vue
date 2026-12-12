@@ -66,7 +66,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getAnnouncements, getContests, getProblems, getRankings } from '@/api'
+import { getAnnouncements, getContests, getStats } from '@/api'
 import EmptyState from '@/components/EmptyState.vue'
 import ContestStatusTag from '@/components/ContestStatusTag.vue'
 import { formatDateTime } from '@/utils/format'
@@ -83,19 +83,18 @@ const stats = ref([
 ])
 
 onMounted(async () => {
-  const [ann, contestPage, problemPage, rankPage] = await Promise.all([
+  const [ann, contestPage, site] = await Promise.all([
     getAnnouncements(),
     getContests({ page: 1, pageSize: 4 }),
-    getProblems({ page: 1, pageSize: 1 }),
-    getRankings({ page: 1, pageSize: 1 }),
+    getStats(),
   ])
   announcements.value = ann.slice(0, 3)
   contests.value = contestPage.items.slice(0, 4)
   stats.value = [
-    { label: '题目总数', value: problemPage.total },
-    { label: '比赛场次', value: contestPage.total },
-    { label: '注册用户', value: rankPage.total },
-    { label: '提交总数', value: 3400 },
+    { label: '题目总数', value: site.problems },
+    { label: '比赛场次', value: site.contests },
+    { label: '注册用户', value: site.users },
+    { label: '提交总数', value: site.submissions },
   ]
 })
 </script>

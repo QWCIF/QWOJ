@@ -157,29 +157,43 @@ async function handleResultFile(
   )
 }
 
+/**
+ * 提交相关 Mock 路由。
+ * 返回 null 表示不处理，继续走真实请求。
+ */
+async function handleSubmissionRequest(
+  config: InternalAxiosRequestConfig,
+): Promise<AxiosResponse | null> {
+  const url = config.url ?? ''
+  const method = (config.method ?? 'get').toLowerCase()
+
+  // 上传（file 模式 + json 降级模式）
+  if (method === 'post' && (url.includes('/submissions/upload-json') || /\/submissions$/.test(url))) {
+    return handleUpload(config)
+  }
+
+  // 状态轮询
+  const statusMatch = /\/submissions\/(\d+)\/status/.exec(url)
+  if (method === 'get' && statusMatch) {
+    return handleStatus(config, Number(statusMatch[1]))
+  }
+
+  // 结果文件
+  const resultMatch = /\/submissions\/(\d+)\/result-file/.exec(url)
+  if (method === 'get' && resultMatch) {
+    return handleResultFile(config, Number(resultMatch[1]))
+  }
+
+  return null
+}
+
 /** 注册提交相关 Mock 拦截器 */
 export function setupSubmissionMock(http: AxiosInstance): void {
   http.interceptors.request.use((async (config: InternalAxiosRequestConfig) => {
-    const url = config.url ?? ''
-    const method = (config.method ?? 'get').toLowerCase()
-
-    // 上传（file 模式 + json 降级模式）
-    if (method === 'post' && (url.includes('/submissions/upload-json') || /\/submissions$/.test(url))) {
-      return handleUpload(config)
-    }
-
-    // 状态轮询
-    const statusMatch = /\/submissions\/(\d+)\/status/.exec(url)
-    if (method === 'get' && statusMatch) {
-      return handleStatus(config, Number(statusMatch[1]))
-    }
-
-    // 结果文件
-    const resultMatch = /\/submissions\/(\d+)\/result-file/.exec(url)
-    if (method === 'get' && resultMatch) {
-      return handleResultFile(config, Number(resultMatch[1]))
-    }
-
+    const response = await handleSubmissionRequest(config)
+    if (!response) return config
+    // 挂到自定义 adapter 上让 axios 真正短路（axios 1.x 不允许拦截器直接返回响应对象）
+    config.adapter = () => Promise.resolve(response)
     return config
   }) as unknown as MockRequestHandler)
 }

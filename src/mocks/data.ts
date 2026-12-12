@@ -25,14 +25,14 @@ function daysFromNow(days: number): string {
 export const mockUsers: User[] = [
   { id: 1, username: 'admin', nickname: '系统管理员', role: 'admin', email: 'admin@qwoj.local', createdAt: '2024-09-01T08:00:00Z' },
   { id: 2, username: 'teacher', nickname: '张老师', role: 'admin', email: 'zhang@qwoj.local', createdAt: '2024-09-01T08:00:00Z' },
-  { id: 3, username: 'alice', nickname: 'Alice', role: 'student', email: 'alice@qwoj.local', createdAt: '2024-09-05T08:00:00Z' },
-  { id: 4, username: 'bob', nickname: 'Bob', role: 'student', email: 'bob@qwoj.local', createdAt: '2024-09-06T08:00:00Z' },
-  { id: 5, username: 'carol', nickname: 'Carol', role: 'student', email: 'carol@qwoj.local', createdAt: '2024-09-08T08:00:00Z' },
-  { id: 6, username: 'david', nickname: 'David', role: 'student', email: 'david@qwoj.local', createdAt: '2024-09-10T08:00:00Z' },
-  { id: 7, username: 'eve', nickname: 'Eve', role: 'student', email: 'eve@qwoj.local', createdAt: '2024-09-12T08:00:00Z' },
-  { id: 8, username: 'frank', nickname: 'Frank', role: 'student', email: 'frank@qwoj.local', createdAt: '2024-09-15T08:00:00Z' },
-  { id: 9, username: 'grace', nickname: 'Grace', role: 'student', email: 'grace@qwoj.local', createdAt: '2024-09-18T08:00:00Z' },
-  { id: 10, username: 'henry', nickname: 'Henry', role: 'student', email: 'henry@qwoj.local', createdAt: '2024-09-20T08:00:00Z' },
+  { id: 3, username: 'alice', nickname: 'Alice', role: 'student', email: 'alice@qwoj.local', createdAt: '2024-09-05T08:00:00Z', realName: '李思', studentNo: '2024010101', className: '计科 2401' },
+  { id: 4, username: 'bob', nickname: 'Bob', role: 'student', email: 'bob@qwoj.local', createdAt: '2024-09-06T08:00:00Z', realName: '王博', studentNo: '2024010102', className: '计科 2401' },
+  { id: 5, username: 'carol', nickname: 'Carol', role: 'student', email: 'carol@qwoj.local', createdAt: '2024-09-08T08:00:00Z', realName: '陈嘉', studentNo: '2024010103', className: '计科 2402' },
+  { id: 6, username: 'david', nickname: 'David', role: 'student', email: 'david@qwoj.local', createdAt: '2024-09-10T08:00:00Z', realName: '赵维', studentNo: '2024010104', className: '计科 2402' },
+  { id: 7, username: 'eve', nickname: 'Eve', role: 'student', email: 'eve@qwoj.local', createdAt: '2024-09-12T08:00:00Z', realName: '孙一雯', studentNo: '2024010105', className: '软工 2401' },
+  { id: 8, username: 'frank', nickname: 'Frank', role: 'student', email: 'frank@qwoj.local', createdAt: '2024-09-15T08:00:00Z', realName: '周峰', studentNo: '2024010106', className: '软工 2401' },
+  { id: 9, username: 'grace', nickname: 'Grace', role: 'student', email: 'grace@qwoj.local', createdAt: '2024-09-18T08:00:00Z', realName: '吴瑞', studentNo: '2024010107', className: '软工 2402' },
+  { id: 10, username: 'henry', nickname: 'Henry', role: 'student', email: 'henry@qwoj.local', createdAt: '2024-09-20T08:00:00Z', realName: '郑恒', studentNo: '2024010108', className: '软工 2402' },
 ]
 
 /** 题目 */
@@ -47,6 +47,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 156,
     submittedCount: 200,
     passRate: 0.78,
+    points: 100,
     myStatus: 'accepted',
     languages: ['cpp14', 'python3'],
     description: '输入两个整数 $a$ 和 $b$，输出它们的和 $a+b$。\n\n这是一道经典的入门题，考察最基本的输入输出与整数运算。',
@@ -69,6 +70,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 120,
     submittedCount: 180,
     passRate: 0.67,
+    points: 100,
     myStatus: 'attempted',
     languages: ['cpp14', 'python3'],
     description: '给定整数 $n$，求 $1! + 2! + \\cdots + n!$ 的值。\n\n其中 $k!$ 表示 $k$ 的阶乘。',
@@ -86,6 +88,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 98,
     submittedCount: 160,
     passRate: 0.61,
+    points: 100,
     languages: ['cpp14', 'python3'],
     description: '斐波那契数列定义如下：\n\n$$F_0 = 0,\\quad F_1 = 1,\\quad F_n = F_{n-1} + F_{n-2}$$\n\n给定 $n$，求 $F_n \\bmod 10^9+7$。',
     inputFormat: '一个整数 $n$。\n\n$0 \\le n \\le 10^6$',
@@ -106,6 +109,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 76,
     submittedCount: 140,
     passRate: 0.54,
+    points: 100,
     languages: ['cpp14', 'python3'],
     description: '给定长度为 $n$ 的序列 $a_1, a_2, \\cdots, a_n$，求其最长严格上升子序列的长度。',
     inputFormat: '第一行一个整数 $n$，第二行 $n$ 个整数。\n\n$1 \\le n \\le 10^5$',
@@ -122,6 +126,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 54,
     submittedCount: 120,
     passRate: 0.45,
+    points: 100,
     languages: ['cpp14', 'python3'],
     description: '有 $n$ 件物品和一个容量为 $W$ 的背包。第 $i$ 件物品重量为 $w_i$、价值为 $v_i$。\n\n求在不超过背包容量的前提下，能装入的最大价值。',
     inputFormat: '第一行两个整数 $n, W$。接下来 $n$ 行，每行两个整数 $w_i, v_i$。',
@@ -138,6 +143,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 110,
     submittedCount: 150,
     passRate: 0.73,
+    points: 100,
     languages: ['cpp14', 'python3'],
     description: '给定一个升序数组与目标值 $x$，求 $x$ 第一次出现的位置（下标从 1 开始），不存在则输出 $-1$。',
     inputFormat: '第一行两个整数 $n, x$，第二行 $n$ 个升序整数。',
@@ -154,6 +160,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 88,
     submittedCount: 130,
     passRate: 0.68,
+    points: 100,
     languages: ['cpp14', 'python3'],
     description: '求 $a^b \\bmod p$。\n\n使用快速幂算法在 $O(\\log b)$ 时间内求解。',
     inputFormat: '一行三个整数 $a, b, p$。\n\n$0 \\le a,b \\le 10^9$，$1 \\le p \\le 10^9$',
@@ -170,6 +177,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 32,
     submittedCount: 90,
     passRate: 0.36,
+    points: 100,
     languages: ['cpp14'],
     description: '维护一个长度为 $n$ 的数列，支持两种操作：\n\n1. 将某个位置加上一个值\n2. 查询区间 $[l,r]$ 的和',
     inputFormat: '第一行两个整数 $n, m$，第二行 $n$ 个整数，接下来 $m$ 行操作。',
@@ -186,6 +194,7 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 21,
     submittedCount: 70,
     passRate: 0.3,
+    points: 100,
     languages: ['cpp14'],
     description: '给定带权有向图，求从源点 $s$ 到各点的最短距离。\n\n使用 Dijkstra 算法（边权非负）。',
     inputFormat: '第一行三个整数 $n, m, s$，接下来 $m$ 行每行三个整数 $u, v, w$。',
@@ -202,6 +211,8 @@ export const mockProblems: ProblemDetail[] = [
     acceptedCount: 8,
     submittedCount: 40,
     passRate: 0.2,
+    points: 100,
+    checker: true,
     languages: ['cpp14'],
     description: '给定网络与源汇点 $s,t$，求最大流。',
     inputFormat: '第一行四个整数 $n, m, s, t$，接下来 $m$ 行每条边 $u, v, c$。',
@@ -262,6 +273,16 @@ export const mockContests: ContestDetail[] = [
     problems: [mockProblems[6], mockProblems[7]],
   },
 ]
+
+/**
+ * 比赛参赛名单（contestId -> userId[]）
+ * 参赛名单接口的 Mock 内存态，增删参赛者会直接修改这里。
+ */
+export const mockContestParticipants = new Map<number, number[]>([
+  [1, [3, 4, 5, 6, 7]],
+  [2, [3, 4, 5]],
+  [4, [6, 7, 8]],
+])
 
 /** 提交记录 */
 export const mockSubmissions: Submission[] = [
@@ -332,7 +353,11 @@ export function getMockContestRank(contestId: number): ContestRankData {
     return { contestId, format: 'ioi', problems: [], rows: [], updatedAt: now.toISOString() }
   }
 
-  const problems = contest.problems.map((p) => ({ id: p.id, title: p.title }))
+  const problems = contest.problems.map((p) => ({
+    id: p.id,
+    title: p.title,
+    points: p.points ?? 100,
+  }))
   const start = new Date(contest.startTime).getTime()
   const participants = mockUsers.filter((u) => u.role === 'student').slice(0, 8)
 

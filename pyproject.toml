@@ -1,0 +1,10 @@
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+exclude = ["dist", "node_modules"]
+
+[tool.ruff.lint]
+# FastAPI 的 Depends() 必须写在默认值里；worker 需要兜底 catch-all
+ignore = ["B008", "BLE001", "E501", "PLW1510", "RUF001", "RUF002", "RUF003"]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "C4", "RUF"]
+

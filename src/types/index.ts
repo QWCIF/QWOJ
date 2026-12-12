@@ -37,6 +37,12 @@ export interface User {
   role: UserRole
   avatarUrl?: string
   createdAt: string
+  /** 真实姓名（管理后台参赛名单等处展示，可能为空） */
+  realName?: string
+  /** 学号（管理后台参赛名单等处展示，可能为空） */
+  studentNo?: string
+  /** 班级（管理后台参赛名单等处展示，可能为空） */
+  className?: string
 }
 
 /** 登录请求 */
@@ -75,6 +81,12 @@ export interface Problem {
   passRate?: number // 0~1
   /** 当前用户对该题的作答状态 */
   myStatus?: 'accepted' | 'attempted' | 'none'
+  /** 题目分值（IOI 部分分制，用于榜单表头与满分判断） */
+  points?: number
+  /** 是否为 Special Judge（SPJ）题目 */
+  checker?: boolean
+  /** 支持语言（列表接口可能返回，详情接口同义字段见 ProblemDetail） */
+  languages?: Language[]
 }
 
 /** 题面样例 */
@@ -92,6 +104,10 @@ export interface ProblemDetail extends Problem {
   hint?: string
   source?: string
   languages: Language[]
+  /** 后端题库同步任务标识（来自 QWCIF/qwoi-problems） */
+  taskKey?: string
+  /** 是否为 Special Judge（SPJ）题目 */
+  checker?: boolean
 }
 
 /** 比赛状态 */
@@ -117,12 +133,18 @@ export interface Contest {
   format: ContestFormat
   problemIds: number[]
   participantCount?: number
+  /** 比赛允许的提交语言（缺省表示不限） */
+  languages?: Language[]
+  /** 封榜时间（ISO），为空表示不封榜 */
+  freezeAt?: string | null
 }
 
 /** 比赛详情 */
 export interface ContestDetail extends Contest {
   problems: Problem[]
   announcement?: string
+  /** 当前登录用户是否已报名 */
+  registered?: boolean
 }
 
 /** 支持语言 */
@@ -248,7 +270,7 @@ export interface ContestRankData {
   contestId: number
   format: ContestFormat
   /** 表头题目，按比赛题目顺序 */
-  problems: Array<{ id: number; title: string }>
+  problems: Array<{ id: number; title: string; points: number }>
   rows: ContestRankRow[]
   /** 本次榜单生成时间 */
   updatedAt: string
@@ -289,6 +311,22 @@ export interface ProblemUpsertPayload {
   languages: Language[]
 }
 
+/** 题库同步结果（POST /problems/sync） */
+export interface SyncResult {
+  /** 本次新增题目数 */
+  created: number
+  /** 本次更新题目数 */
+  updated: number
+  /** 本次移除题目数 */
+  removed: number
+  /** 同步后题目总数 */
+  total: number
+  /** 同步完成时间（ISO） */
+  syncedAt: string
+  /** 本次同步涉及的任务标识列表 */
+  tasks: string[]
+}
+
 /** 比赛创建/更新载荷（管理后台） */
 export interface ContestUpsertPayload {
   title: string
@@ -297,6 +335,10 @@ export interface ContestUpsertPayload {
   endTime: string
   format: ContestFormat
   problemIds: number[]
+  /** 允许的提交语言 */
+  languages?: Language[]
+  /** 封榜时间（ISO），可为空 */
+  freezeAt?: string | null
 }
 
 /** 公告创建/更新载荷（管理后台） */
@@ -313,6 +355,16 @@ export interface UserUpsertPayload {
   email?: string
   role: UserRole
   password?: string
+}
+
+/** 用户批量导入结果（POST /users/import） */
+export interface UserImportResult {
+  /** 成功创建数量 */
+  created: number
+  /** 跳过数量（用户名重复等） */
+  skipped: number
+  /** 失败明细 */
+  errors: string[]
 }
 
 /** 语言显示名映射 */

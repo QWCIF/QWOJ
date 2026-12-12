@@ -52,16 +52,19 @@
             align="center"
           >
             <template #header>
-              <router-link
-                :to="`/problems/${p.id}?contestId=${contestId}`"
-                class="rank-problem-link"
-                :title="p.title"
-              >
-                {{ String.fromCharCode(65 + index) }}
-              </router-link>
+              <div class="rank-problem">
+                <router-link
+                  :to="`/problems/${p.id}?contestId=${contestId}`"
+                  class="rank-problem-link"
+                  :title="p.title"
+                >
+                  {{ String.fromCharCode(65 + index) }}
+                </router-link>
+                <span class="rank-problem__points">{{ p.points }} 分</span>
+              </div>
             </template>
             <template #default="{ row }">
-              <div class="rank-cell" :class="cellClass(row.cells[index])">
+              <div class="rank-cell" :class="cellClass(row.cells[index], p.points)">
                 <span class="rank-cell__score">{{ row.cells[index].score }}</span>
                 <span class="rank-cell__time">{{ formatTime(row.cells[index].submitTime) }}</span>
               </div>
@@ -155,9 +158,10 @@ function rowClassName({ row }: { row: ContestRankRow }): string {
   return row.rank <= 3 ? `row-top row-top--${row.rank}` : ''
 }
 
-function cellClass(cell: ContestRankCell): string {
+function cellClass(cell: ContestRankCell, points: number): string {
   if (cell.status === 'none') return 'is-empty'
-  if (cell.score >= 100) return 'is-full'
+  // 达到该题分值即为满分，使用满分样式
+  if (points > 0 && cell.score >= points) return 'is-full'
   if (cell.score > 0) return 'is-partial'
   return 'is-zero'
 }
@@ -262,6 +266,19 @@ onBeforeUnmount(() => {
 
 .rank-problem-link:hover {
   text-decoration: underline;
+}
+
+.rank-problem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+}
+
+.rank-problem__points {
+  color: var(--qwoj-text-tertiary);
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .rank-cell {

@@ -2,7 +2,7 @@
   <footer class="app-footer">
     <div class="app-footer__inner">
       <p class="app-footer__text">QWOJ · 校内编程比赛与日常训练在线评测平台</p>
-      <p class="app-footer__sub">信息工程部 前端技术组 · Vue3 + Flask</p>
+      <p class="app-footer__sub">信息工程部 前端技术组 · Vue3 + FastAPI</p>
     </div>
   </footer>
 </template>
