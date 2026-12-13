@@ -5,7 +5,9 @@
  */
 import type {
   Announcement,
+  ContestAccessLock,
   ContestDetail,
+  ContestLockReason,
   ContestRankCell,
   ContestRankData,
   ContestRankRow,
@@ -34,6 +36,31 @@ export const mockUsers: User[] = [
   { id: 9, username: 'grace', nickname: 'Grace', role: 'student', email: 'grace@qwoj.local', createdAt: '2024-09-18T08:00:00Z' },
   { id: 10, username: 'henry', nickname: 'Henry', role: 'student', email: 'henry@qwoj.local', createdAt: '2024-09-20T08:00:00Z' },
 ]
+
+/**
+ * Mock 账号密码表（用户名 → 密码）
+ *
+ * 仅 Mock 模式下使用，真实后端不会加载此文件。
+ * 约定：管理员/教师见下，学生账号统一为 `<username>123`，方便演示时随手登录。
+ * 注册的新账号会写入这里，因此注册后可以立即用新密码登录（页面刷新后失效）。
+ *
+ * admin / admin123     —— 管理员（可进后台）
+ * teacher / teacher123 —— 教师（题库、比赛管理）
+ * alice / alice123     —— 学生（有历史提交）
+ * bob / bob123         —— 学生（无提交，用于验证空态）
+ */
+export const mockAccounts: Record<string, string> = {
+  admin: 'admin123',
+  teacher: 'teacher123',
+  alice: 'alice123',
+  bob: 'bob123',
+  carol: 'carol123',
+  david: 'david123',
+  eve: 'eve123',
+  frank: 'frank123',
+  grace: 'grace123',
+  henry: 'henry123',
+}
 
 /** 题目 */
 export const mockProblems: ProblemDetail[] = [
@@ -210,8 +237,27 @@ export const mockProblems: ProblemDetail[] = [
   },
 ]
 
-/** 比赛 */
-export const mockContests: ContestDetail[] = [
+/**
+ * Mock 内部比赛存储结构
+ *
+ * 不含「当前用户访问态」（joined / canViewProblems / ...）：
+ * 访问态依赖请求者身份，由 resourceMock 每次请求时按 token 拼装，
+ * 与后端「返回体按用户裁剪」的行为保持一致。
+ */
+export type MockContest = Omit<
+  ContestDetail,
+  'joined' | 'joinClosed' | 'canViewProblems' | 'canViewRank' | 'lockReason'
+>
+
+/**
+ * 比赛
+ *
+ * 策略字段说明（管理后台可配置）：
+ * - allowProblemBank：比赛进行期间是否允许访问题库
+ * - allowSubmissionRecords：比赛进行期间是否允许查看做题记录
+ * 演示数据刻意让「进行中」的比赛 1 两项都关闭，便于本地验证锁定逻辑。
+ */
+export const mockContests: MockContest[] = [
   {
     id: 1,
     title: '2025 春季程序设计竞赛',
@@ -222,6 +268,8 @@ export const mockContests: ContestDetail[] = [
     format: 'ioi',
     problemIds: [1001, 1002, 1003, 1004, 1005],
     participantCount: 86,
+    allowProblemBank: false,
+    allowSubmissionRecords: false,
     announcement: '比赛期间请勿相互讨论，遇到问题请在公告区反馈。',
     problems: mockProblems.slice(0, 5),
   },
@@ -235,6 +283,8 @@ export const mockContests: ContestDetail[] = [
     format: 'ioi',
     problemIds: [1003, 1004, 1005],
     participantCount: 45,
+    allowProblemBank: true,
+    allowSubmissionRecords: true,
     problems: mockProblems.slice(2, 5),
   },
   {
@@ -247,6 +297,8 @@ export const mockContests: ContestDetail[] = [
     format: 'ioi',
     problemIds: [1001, 1002, 1006],
     participantCount: 0,
+    allowProblemBank: false,
+    allowSubmissionRecords: true,
     problems: [mockProblems[0], mockProblems[1], mockProblems[5]],
   },
   {
@@ -259,9 +311,160 @@ export const mockContests: ContestDetail[] = [
     format: 'ioi',
     problemIds: [1007, 1008],
     participantCount: 32,
+    allowProblemBank: true,
+    allowSubmissionRecords: true,
     problems: [mockProblems[6], mockProblems[7]],
   },
 ]
+
+/**
+ * 比赛参与关系（Mock）
+ *
+ * key 为 userId，value 为该用户已加入的比赛 id 集合。默认：
+ * - admin(1)、alice(3) 已加入进行中的比赛 1  → 可验证「参赛期间题库/做题记录被关闭」
+ * - alice(3) 已加入未开始的比赛 3            → 可验证「已加入但未开始不可看题」
+ * - bob(4) 未加入任何比赛                    → 可验证「加入比赛」流程与未加入锁定态
+ * 内存态，刷新页面重置（与真实后端行为无关）。
+ */
+export const mockContestJoins = new Map<number, Set<number>>([
+  [1, new Set([1])],
+  [3, new Set([1, 3])],
+])
+
+/** 用户是否已加入某场比赛（Mock） */
+export function isMockContestJoined(userId: number | null, contestId: number): boolean {
+  if (!userId) return false
+  return mockContestJoins.get(userId)?.has(contestId) ?? false
+}
+
+/** 加入比赛（幂等）；返回是否为新加入 */
+export function joinMockContest(userId: number, contestId: number): boolean {
+  const joined = mockContestJoins.get(userId) ?? new Set<number>()
+  if (joined.has(contestId)) return false
+  joined.add(contestId)
+  mockContestJoins.set(userId, joined)
+  return true
+}
+
+/** 退出比赛；返回是否真的退出 */
+export function leaveMockContest(userId: number, contestId: number): boolean {
+  const joined = mockContestJoins.get(userId)
+  if (!joined?.has(contestId)) return false
+  joined.delete(contestId)
+  return true
+}
+
+/** 当前用户对某场比赛的可见性推导结果 */
+export interface MockContestAccess {
+  joined: boolean
+  joinClosed: boolean
+  canViewProblems: boolean
+  canViewRank: boolean
+  lockReason: ContestLockReason
+}
+
+/**
+ * 推导当前用户对某场比赛的访问态（Mock）
+ *
+ * 规则（与后端约定保持一致）：
+ * - 已结束：所有人可看题目与榜单（只读）
+ * - 未开始：普通用户（含已报名者）看不到题目与榜单；管理员可预览，便于赛前检查
+ * - 进行中：需已加入（管理员豁免）
+ * - 报名截止时间 = 开始时间
+ */
+export function getMockContestAccess(
+  contest: MockContest,
+  userId: number | null,
+  isAdmin: boolean,
+): MockContestAccess {
+  const joined = isMockContestJoined(userId, contest.id)
+  const privileged = isAdmin || joined
+  const joinClosed = Date.now() >= new Date(contest.startTime).getTime()
+
+  if (contest.status === 'ended') {
+    return {
+      joined,
+      joinClosed: true,
+      canViewProblems: true,
+      canViewRank: true,
+      lockReason: null,
+    }
+  }
+
+  if (contest.status === 'upcoming') {
+    return {
+      joined,
+      joinClosed,
+      canViewProblems: isAdmin,
+      canViewRank: isAdmin,
+      lockReason: isAdmin ? null : 'not_started',
+    }
+  }
+
+  return {
+    joined,
+    joinClosed,
+    canViewProblems: privileged,
+    canViewRank: privileged,
+    lockReason: privileged ? null : userId ? 'need_join' : 'need_login',
+  }
+}
+
+/**
+ * 合成当前用户的全局比赛锁（Mock）
+ *
+ * 口径：取「所有进行中且已加入」比赛的最严限制——任一场关闭即关闭；
+ * active 仅在至少一项资源被禁用时为 true（两项都放开则不构成锁定）。
+ * 管理员豁免，方便后台调试。
+ */
+export function getMockContestLock(userId: number | null, isAdmin: boolean): ContestAccessLock {
+  const unlocked: ContestAccessLock = {
+    active: false,
+    allowProblemBank: true,
+    allowSubmissionRecords: true,
+  }
+  if (!userId || isAdmin) return unlocked
+
+  const running = mockContests.filter(
+    (c) => c.status === 'running' && isMockContestJoined(userId, c.id),
+  )
+  if (running.length === 0) return unlocked
+
+  const allowProblemBank = running.every((c) => c.allowProblemBank)
+  const allowSubmissionRecords = running.every((c) => c.allowSubmissionRecords)
+  if (allowProblemBank && allowSubmissionRecords) return unlocked
+
+  // 展示用：取「最早结束」的受限比赛作为提示对象，避免提示已过期场次
+  const restricting = running
+    .filter((c) => !c.allowProblemBank || !c.allowSubmissionRecords)
+    .sort((a, b) => new Date(a.endTime).getTime() - new Date(b.endTime).getTime())
+
+  const target = restricting[0] ?? running[0]
+  if (!target) return unlocked
+
+  return {
+    active: true,
+    contestId: target.id,
+    contestTitle: target.title,
+    startTime: target.startTime,
+    endTime: target.endTime,
+    allowProblemBank,
+    allowSubmissionRecords,
+  }
+}
+
+/** 题目是否属于某场比赛且当前用户此时可访问（用于比赛题目的放行判断） */
+export function isMockContestProblemAccessible(
+  contestId: number,
+  problemId: number,
+  userId: number | null,
+  isAdmin: boolean,
+): boolean {
+  const contest = mockContests.find((c) => c.id === contestId)
+  if (!contest) return false
+  if (!contest.problemIds.includes(problemId)) return false
+  return getMockContestAccess(contest, userId, isAdmin).canViewProblems
+}
 
 /** 提交记录 */
 export const mockSubmissions: Submission[] = [
@@ -333,6 +536,12 @@ export function getMockContestRank(contestId: number): ContestRankData {
   }
 
   const problems = contest.problems.map((p) => ({ id: p.id, title: p.title }))
+
+  // 未开始的比赛不生成虚假榜单：管理员可打开页面预览表头，但不应看到未来的提交时间
+  if (contest.status === 'upcoming') {
+    return { contestId, format: contest.format, problems, rows: [], updatedAt: now.toISOString() }
+  }
+
   const start = new Date(contest.startTime).getTime()
   const participants = mockUsers.filter((u) => u.role === 'student').slice(0, 8)
 

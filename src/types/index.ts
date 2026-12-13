@@ -43,6 +43,8 @@ export interface User {
 export interface LoginPayload {
   username: string
   password: string
+  /** 记住我：true → localStorage 持久会话；false → sessionStorage 会话级（关闭标签页失效） */
+  remember?: boolean
 }
 
 /** 注册请求 */
@@ -57,7 +59,54 @@ export interface RegisterPayload {
 export interface AuthData {
   token: string
   user: User
+  /** token 过期时间（ISO 字符串）。后端未下发时由前端按默认 TTL 兜底 */
+  expiresAt?: string
 }
+
+/** 修改密码请求 */
+export interface ChangePasswordPayload {
+  oldPassword: string
+  newPassword: string
+}
+
+/** 更新个人资料请求 */
+export interface UpdateProfilePayload {
+  nickname: string
+  email?: string
+}
+
+/**
+ * 本地会话
+ *
+ * 把 token、过期时间与「记住我」策略收敛成一个结构，
+ * 避免散落多个 storage key 导致读写不一致（例如清了 token 却留下过期时间）。
+ */
+export interface AuthSession {
+  token: string
+  /** 过期时间戳（毫秒）；null 表示无期限（不推荐，后端应下发 expiresAt） */
+  expiresAt: number | null
+  /** true → localStorage；false → sessionStorage */
+  remember: boolean
+}
+
+/**
+ * 认证业务错误码（前后端约定，Mock 与真实接口共用同一套）
+ * 前端只依赖这些码做分支，不依赖 HTTP 状态码，避免传输层差异。
+ */
+export const AUTH_ERROR_CODES = {
+  /** 用户名或密码错误 */
+  INVALID_CREDENTIALS: 40101,
+  /** 用户名已被占用 */
+  USERNAME_TAKEN: 40102,
+  /** 账号被禁用 */
+  ACCOUNT_DISABLED: 40103,
+  /** 原密码不正确 */
+  OLD_PASSWORD_MISMATCH: 40104,
+  /** 会话已失效，需要重新登录 */
+  SESSION_EXPIRED: 40105,
+} as const
+
+export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES]
 
 /** 题目难度 */
 export type ProblemDifficulty = 'entry' | 'popularize' | 'improve' | 'provincial' | 'noi'
@@ -117,12 +166,76 @@ export interface Contest {
   format: ContestFormat
   problemIds: number[]
   participantCount?: number
+  /**
+   * 比赛进行期间是否允许访问题库（题目列表 / 题目详情）
+   * 由管理员创建/编辑比赛时设置；false 表示该场比赛期间关闭题库入口
+   */
+  allowProblemBank: boolean
+  /** 比赛进行期间是否允许查看做题记录（提交列表 / 提交详情） */
+  allowSubmissionRecords: boolean
 }
+
+/**
+ * 比赛题目/排行榜不可见的原因
+ * - need_login：未登录，需登录后加入
+ * - need_join：未加入比赛
+ * - not_started：比赛尚未开始
+ * - null：可正常访问
+ */
+export type ContestLockReason = 'need_login' | 'need_join' | 'not_started' | null
 
 /** 比赛详情 */
 export interface ContestDetail extends Contest {
+  /** 可见时的题目列表；不可见时后端返回空数组，避免泄漏题目标题 */
   problems: Problem[]
   announcement?: string
+  /** 当前用户是否已加入该场比赛（访客恒为 false） */
+  joined: boolean
+  /** 报名是否已截止（到达开始时间后不可再加入/退出） */
+  joinClosed: boolean
+  /** 当前用户此刻能否查看比赛题目 */
+  canViewProblems: boolean
+  /** 当前用户此刻能否查看比赛排行榜 */
+  canViewRank: boolean
+  /** 不可见原因；null 表示可正常访问 */
+  lockReason: ContestLockReason
+}
+
+/** 加入 / 退出比赛后的返回数据 */
+export interface ContestJoinData {
+  contestId: number
+  joined: boolean
+  participantCount: number
+}
+
+/** 参赛期间受限制的资源类型 */
+export type ContestLockResource = 'problem-bank' | 'submission-records'
+
+/**
+ * 全局比赛锁
+ *
+ * 后端合成「当前用户所有进行中且已加入的比赛」的最严限制后下发：
+ * 任一比赛关闭题库则 allowProblemBank=false，任一比赛关闭做题记录则 allowSubmissionRecords=false。
+ * active=true 表示至少有一项资源当前被禁用。
+ *
+ * ⚠️ 前端只做体验层拦截，真正权限校验必须在后端接口内完成。
+ */
+export interface ContestAccessLock {
+  active: boolean
+  contestId?: number
+  contestTitle?: string
+  startTime?: string
+  endTime?: string
+  allowProblemBank: boolean
+  allowSubmissionRecords: boolean
+}
+
+/** 站点总览统计（首页数据卡片，替代用排行榜接口取总数） */
+export interface StatsOverview {
+  problemTotal: number
+  contestTotal: number
+  userTotal: number
+  submissionTotal: number
 }
 
 /** 支持语言 */
@@ -297,6 +410,10 @@ export interface ContestUpsertPayload {
   endTime: string
   format: ContestFormat
   problemIds: number[]
+  /** 比赛进行期间是否允许访问题库 */
+  allowProblemBank: boolean
+  /** 比赛进行期间是否允许查看做题记录 */
+  allowSubmissionRecords: boolean
 }
 
 /** 公告创建/更新载荷（管理后台） */
@@ -313,6 +430,43 @@ export interface UserUpsertPayload {
   email?: string
   role: UserRole
   password?: string
+}
+
+/**
+ * 题面 Markdown 解析结果
+ * 字段与后端「md → ProblemDetail」转换保持一致，前端 Mock 与后端共用同一套规则。
+ */
+export interface ParsedProblemStatement {
+  description: string
+  inputFormat: string
+  outputFormat: string
+  samples: ProblemSample[]
+  hint?: string
+}
+
+/**
+ * 题库仓库题目索引项（对应 qwoi-problems 仓库中的目录结构 + meta.yml）
+ * 由服务端解析仓库后提供；前端只消费，不直接访问 GitHub。
+ */
+export interface ProblemSourceMeta {
+  /** 对外稳定 ID：写入路由、提交记录、比赛题目引用，不可随仓库改名而变更 */
+  id: number
+  /** 仓库中的任务标识，如 P1001 */
+  task: string
+  /** 题面 md 相对仓库根目录的路径，如 problems/P1001/P1001.md；为空表示暂无题面 */
+  path: string
+  title: string
+  difficulty: ProblemDifficulty
+  tags: string[]
+  timeLimit: number // 单位 ms
+  memoryLimit: number // 单位 MB
+  languages: Language[]
+  source?: string
+  hint?: string
+  acceptedCount?: number
+  submittedCount?: number
+  /** 当前用户对该题的作答状态 */
+  myStatus?: Problem['myStatus']
 }
 
 /** 语言显示名映射 */
@@ -342,6 +496,19 @@ export const CONTEST_FORMAT_DESCRIPTIONS: Record<ContestFormat, string> = {
   ioi: '每题按历史最高分计入总分，实时榜单，分数下标注达成时间',
   acm: '按通过题数与罚时排名，无部分分（暂未开放）',
   oi: '赛后统一评测，按总分排名（暂未开放）',
+}
+
+/** 比赛锁定资源显示名（用于提示文案与导航 tooltip） */
+export const CONTEST_LOCK_RESOURCE_LABELS: Record<ContestLockResource, string> = {
+  'problem-bank': '题库',
+  'submission-records': '做题记录',
+}
+
+/** 比赛不可见原因显示名（用于锁定态文案） */
+export const CONTEST_LOCK_REASON_LABELS: Record<Exclude<ContestLockReason, null>, string> = {
+  need_login: '登录并加入比赛后即可查看',
+  need_join: '加入比赛后即可查看',
+  not_started: '比赛尚未开始，开始后即可查看',
 }
 
 /** 评测状态显示名映射 */

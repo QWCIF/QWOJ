@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_USE_MOCK: string
   readonly VITE_TOKEN_KEY: string
   readonly VITE_APP_TITLE: string
+  /** 会话默认有效期（天），仅在后端未下发 expiresAt 时兜底 */
+  readonly VITE_AUTH_TTL_DAYS?: string
 }
 
 interface ImportMeta {

@@ -1,20 +1,15 @@
 import type {
-  AxiosInstance,
   AxiosProgressEvent,
   AxiosResponse,
   InternalAxiosRequestConfig,
 } from 'axios'
 import { AxiosHeaders } from 'axios'
 import type { JudgeStatus, SubmissionUploadData } from '@/types'
-
-/** 请求拦截器短路返回 AxiosResponse 所需的显式类型适配（避免使用 any） */
-type MockRequestHandler = (
-  config: InternalAxiosRequestConfig,
-) => Promise<InternalAxiosRequestConfig>
+import type { MockHandler } from './adapter'
 
 /**
  * 提交评测 Mock
- * 通过 axios 请求拦截器短路请求，完整模拟：
+ * 由 Mock adapter 调用（见 ./adapter.ts），完整模拟：
  * 上传 JSON 文件 → 返回 submissionId → GET 状态（pending/judging/终态）→ GET 结果文件（Blob）。
  * 真实模式（VITE_USE_MOCK=false）不会注册，此处保留清晰替换点。
  */
@@ -157,9 +152,9 @@ async function handleResultFile(
   )
 }
 
-/** 注册提交相关 Mock 拦截器 */
-export function setupSubmissionMock(http: AxiosInstance): void {
-  http.interceptors.request.use((async (config: InternalAxiosRequestConfig) => {
+/** 创建提交相关 Mock 处理器（由 Mock adapter 调用，见 ./adapter.ts） */
+export function createSubmissionMockHandler(): MockHandler {
+  return (async (config: InternalAxiosRequestConfig) => {
     const url = config.url ?? ''
     const method = (config.method ?? 'get').toLowerCase()
 
@@ -181,5 +176,5 @@ export function setupSubmissionMock(http: AxiosInstance): void {
     }
 
     return config
-  }) as unknown as MockRequestHandler)
+  }) as unknown as MockHandler
 }

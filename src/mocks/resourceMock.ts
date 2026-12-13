@@ -1,25 +1,43 @@
 /**
- * 资源类接口 Mock（题目/比赛/提交列表/排行/公告/用户/认证）
- * 通过 axios 请求拦截器短路请求，支持分页与增删改查。
- * 提交评测流程（上传/轮询/结果文件）由 submissionMock.ts 单独处理。
+ * 资源类接口 Mock（题目/比赛/提交列表/排行/公告/用户）
+ * 由 Mock adapter 调用（见 ./adapter.ts），支持分页与增删改查。
+ * 认证接口（登录/注册/当前用户/登出/改密/改资料）由 authMock.ts 单独处理，
+ * 提交评测流程（上传/轮询/结果文件）由 submissionMock.ts 单独处理，
+ * 题库题面（/problem-source/**）由 problemSourceMock.ts 单独处理。
+ *
+ * 比赛权限相关约定（与真实后端保持一致，便于零改动切换）：
+ * - GET  /contests/:id          返回体按当前用户裁剪 problems，并附带 joined / canViewProblems 等访问态
+ * - POST /contests/:id/join     加入比赛（报名截止 = 比赛开始时间）
+ * - DEL  /contests/:id/join     退出比赛（仅未开始时允许）
+ * - GET  /contests/:id/rank     未加入且比赛进行中时拒绝
+ * - GET  /me/contest-lock       当前用户的比赛锁（进行中且已加入的比赛对题库/做题记录的限制）
+ * - 题库与做题记录接口在锁生效时返回 403，前端守卫只是体验层，权限判断以接口为准
  */
-import type {
-  AxiosInstance,
-  AxiosResponse,
-  InternalAxiosRequestConfig,
-} from 'axios'
-import { AxiosHeaders } from 'axios'
+import type { InternalAxiosRequestConfig } from 'axios'
+import type { MockHandler } from './adapter'
+import { resolveMockIdentity } from './authMock'
+import { delay, fail, ok } from './response'
 import type {
   AnnouncementUpsertPayload,
+  ContestAccessLock,
+  ContestDetail,
+  ContestJoinData,
+  ContestLockReason,
   ContestUpsertPayload,
-  LoginPayload,
   PageResult,
   ProblemUpsertPayload,
-  RegisterPayload,
+  StatsOverview,
   UserUpsertPayload,
 } from '@/types'
+import type { MockContest } from './data'
 import {
+  getMockContestAccess,
+  getMockContestLock,
   getMockContestRank,
+  isMockContestJoined,
+  isMockContestProblemAccessible,
+  joinMockContest,
+  leaveMockContest,
   mockAnnouncements,
   mockContests,
   mockProblems,
@@ -28,96 +46,91 @@ import {
   mockUsers,
 } from './data'
 
-/**
- * axios 请求拦截器类型签名要求返回 InternalAxiosRequestConfig，
- * 但 Mock 需要在运行时短路并直接返回 AxiosResponse，此处做显式适配（避免使用 any）。
- */
-type MockRequestHandler = (
-  config: InternalAxiosRequestConfig,
-) => Promise<InternalAxiosRequestConfig>
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms))
-}
-
-function createHeaders(init?: Record<string, string>): AxiosHeaders {
-  const headers = new AxiosHeaders()
-  headers.set('content-type', 'application/json')
-  if (init) Object.entries(init).forEach(([k, v]) => headers.set(k, v))
-  return headers
-}
-
-function createResponse<T>(
-  config: InternalAxiosRequestConfig,
-  data: T,
-  status = 200,
-  headers?: AxiosHeaders,
-): AxiosResponse<T> {
-  return { data, status, statusText: 'OK', headers: headers ?? createHeaders(), config }
-}
-
-function ok<T>(config: InternalAxiosRequestConfig, data: T, message = 'ok'): AxiosResponse {
-  return createResponse(config, { code: 0, message, data })
-}
-
-function fail(config: InternalAxiosRequestConfig, code: number, message: string): AxiosResponse {
-  return createResponse(config, { code, message, data: null })
-}
-
 function paginate<T>(items: T[], page = 1, pageSize = 10): PageResult<T> {
   const start = (page - 1) * pageSize
   return { items: items.slice(start, start + pageSize), total: items.length, page, pageSize }
 }
 
-function getToken(config: InternalAxiosRequestConfig): string | null {
-  const auth = (config.headers as unknown as Record<string, string>).Authorization ?? ''
-  return auth.startsWith('Bearer ') ? auth.slice(7) : null
+/*
+ * 响应构造（ok / fail / delay）与身份解析（resolveMockIdentity）已抽到
+ * ./response.ts 与 ./authMock.ts，本文件不再维护副本，
+ * 保证「认证接口」与「资源接口」对 token 的判定完全一致。
+ */
+
+/** 比赛内容不可见时的提示文案 */
+function contestAccessMessage(reason: ContestLockReason): string {
+  if (reason === 'need_login') return '请先登录并加入比赛，才能查看比赛内容'
+  if (reason === 'need_join') return '请先加入比赛，才能查看比赛内容'
+  if (reason === 'not_started') return '比赛尚未开始，暂不可查看比赛内容'
+  return '暂无权限查看该比赛内容'
 }
 
-function parseTokenUserId(token: string | null): number | null {
-  if (!token) return null
-  const match = /mock-token-(\d+)/.exec(token)
-  return match ? Number(match[1]) : null
+/** 题库锁生效时的提示文案 */
+function problemBankLockMessage(lock: ContestAccessLock): string {
+  return `比赛「${lock.contestTitle ?? ''}」进行中，题库暂不可用，比赛结束后恢复`
 }
 
-/** 注册资源类 Mock 拦截器 */
-export function setupResourceMock(http: AxiosInstance): void {
-  http.interceptors.request.use((async (config: InternalAxiosRequestConfig) => {
+/** 做题记录锁生效时的提示文案 */
+function submissionRecordsLockMessage(lock: ContestAccessLock): string {
+  return `比赛「${lock.contestTitle ?? ''}」进行中，做题记录暂不可查看，比赛结束后恢复`
+}
+
+/** 拼装比赛详情（裁剪题目 + 附带当前用户访问态） */
+function buildContestDetail(
+  contest: MockContest,
+  userId: number | null,
+  isAdmin: boolean,
+): ContestDetail {
+  const access = getMockContestAccess(contest, userId, isAdmin)
+  return {
+    ...contest,
+    ...access,
+    // 不可见时不下发题目标题，避免未加入者从响应里看到赛题
+    problems: access.canViewProblems ? contest.problems : [],
+  }
+}
+
+/**
+ * 创建资源类 Mock 处理器
+ *
+ * ⚠️ 必须由 Mock adapter 调用，不能注册为请求拦截器：
+ * axios 1.x 的请求拦截器返回值会被当作 config 传给 dispatchRequest，
+ * 直接返回 AxiosResponse 不会被识别为响应，请求仍会真实发出（打到 /api）。
+ */
+export function createResourceMockHandler(): MockHandler {
+  return (async (config: InternalAxiosRequestConfig) => {
     const url = (config.url ?? '').replace(/^\/api/, '')
     const method = (config.method ?? 'get').toLowerCase()
     const params = (config.params ?? {}) as Record<string, string | number>
+    // 身份解析与认证 Mock 共用同一套 token 规则（见 ./authMock.ts）
+    const { userId, isAdmin } = resolveMockIdentity(config)
 
     await delay(180)
 
-    /* ===== 认证 ===== */
-    if (method === 'post' && url === '/auth/login') {
-      const body = config.data as LoginPayload
-      const user = mockUsers.find((u) => u.username === body.username) ?? mockUsers[2]
-      return ok(config, { token: `mock-token-${user.id}`, user }, '登录成功')
-    }
-
-    if (method === 'post' && url === '/auth/register') {
-      const body = config.data as RegisterPayload
-      const user = {
-        id: mockUsers.length + 1,
-        username: body.username,
-        nickname: body.nickname,
-        email: body.email,
-        role: 'student' as const,
-        createdAt: new Date().toISOString(),
+    /* ===== 站点统计（首页数据卡片，避免用排行榜接口取总数） ===== */
+    if (method === 'get' && url === '/stats/overview') {
+      const stats: StatsOverview = {
+        problemTotal: mockProblems.length,
+        contestTotal: mockContests.length,
+        userTotal: mockUsers.length,
+        submissionTotal: mockSubmissions.length,
       }
-      mockUsers.push(user)
-      return ok(config, { token: `mock-token-${user.id}`, user }, '注册成功')
+      return ok(config, stats)
     }
 
-    if (method === 'get' && url === '/auth/me') {
-      const userId = parseTokenUserId(getToken(config))
-      const user = mockUsers.find((u) => u.id === userId) ?? mockUsers[2]
-      return ok(config, user)
+    /* ===== 当前用户的比赛锁 ===== */
+    if (method === 'get' && url === '/me/contest-lock') {
+      if (!userId) return fail(config, 401, '请先登录')
+      return ok(config, getMockContestLock(userId, isAdmin))
     }
 
     /* ===== 题目 ===== */
     if (method === 'get' && url === '/problems') {
+      const lock = getMockContestLock(userId, isAdmin)
+      if (lock.active && !lock.allowProblemBank) {
+        return fail(config, 403, problemBankLockMessage(lock))
+      }
+
       const keyword = String(params.keyword ?? '').trim()
       let list = [...mockProblems]
       if (keyword) {
@@ -142,7 +155,17 @@ export function setupResourceMock(http: AxiosInstance): void {
       const index = mockProblems.findIndex((p) => p.id === id)
       if (index === -1) return fail(config, 404, '题目不存在')
 
-      if (method === 'get') return ok(config, mockProblems[index])
+      if (method === 'get') {
+        const lock = getMockContestLock(userId, isAdmin)
+        if (lock.active && !lock.allowProblemBank) {
+          // 例外：比赛题目（带 contestId 且该题属于该场、且当前用户可看该场题目）允许访问
+          const contestId = Number(params.contestId ?? 0)
+          const allowedByContest =
+            contestId > 0 && isMockContestProblemAccessible(contestId, id, userId, isAdmin)
+          if (!allowedByContest) return fail(config, 403, problemBankLockMessage(lock))
+        }
+        return ok(config, mockProblems[index])
+      }
       if (method === 'put') {
         const payload = config.data as ProblemUpsertPayload
         mockProblems[index] = { ...mockProblems[index], ...payload }
@@ -162,37 +185,110 @@ export function setupResourceMock(http: AxiosInstance): void {
     if (method === 'post' && url === '/contests') {
       const payload = config.data as ContestUpsertPayload
       const id = Math.max(...mockContests.map((c) => c.id)) + 1
-      const contest = {
+      const contest: MockContest = {
         id,
         ...payload,
-        status: 'upcoming' as const,
+        // 后端应保证策略字段有默认值；这里兜底为「允许」，避免老数据缺失时误锁
+        allowProblemBank: payload.allowProblemBank ?? true,
+        allowSubmissionRecords: payload.allowSubmissionRecords ?? true,
+        status: 'upcoming',
         participantCount: 0,
         problems: mockProblems.filter((p) => payload.problemIds.includes(p.id)),
       }
       mockContests.unshift(contest)
-      return ok(config, contest, '创建成功')
+      return ok(config, buildContestDetail(contest, userId, isAdmin), '创建成功')
+    }
+
+    const contestJoinMatch = /^\/contests\/(\d+)\/join$/.exec(url)
+    if (contestJoinMatch) {
+      const id = Number(contestJoinMatch[1])
+      const contest = mockContests.find((c) => c.id === id)
+      if (!contest) return fail(config, 404, '比赛不存在')
+      if (!userId) return fail(config, 401, '请先登录后再加入比赛')
+
+      if (method === 'post') {
+        if (isMockContestJoined(userId, id)) {
+          return ok(config, {
+            contestId: id,
+            joined: true,
+            participantCount: contest.participantCount ?? 0,
+          } satisfies ContestJoinData)
+        }
+        if (contest.status !== 'upcoming') {
+          return fail(config, 400, '比赛已开始，无法加入')
+        }
+        joinMockContest(userId, id)
+        contest.participantCount = (contest.participantCount ?? 0) + 1
+        return ok(
+          config,
+          {
+            contestId: id,
+            joined: true,
+            participantCount: contest.participantCount,
+          } satisfies ContestJoinData,
+          '加入成功',
+        )
+      }
+
+      if (method === 'delete') {
+        if (!isMockContestJoined(userId, id)) {
+          return ok(config, {
+            contestId: id,
+            joined: false,
+            participantCount: contest.participantCount ?? 0,
+          } satisfies ContestJoinData)
+        }
+        if (contest.status !== 'upcoming') {
+          return fail(config, 400, '比赛已开始，无法退出比赛')
+        }
+        leaveMockContest(userId, id)
+        contest.participantCount = Math.max(0, (contest.participantCount ?? 1) - 1)
+        return ok(
+          config,
+          {
+            contestId: id,
+            joined: false,
+            participantCount: contest.participantCount,
+          } satisfies ContestJoinData,
+          '已退出比赛',
+        )
+      }
     }
 
     const contestRankMatch = /^\/contests\/(\d+)\/rank$/.exec(url)
     if (contestRankMatch && method === 'get') {
-      return ok(config, getMockContestRank(Number(contestRankMatch[1])))
+      const id = Number(contestRankMatch[1])
+      const contest = mockContests.find((c) => c.id === id)
+      if (!contest) return fail(config, 404, '比赛不存在')
+
+      const access = getMockContestAccess(contest, userId, isAdmin)
+      if (!access.canViewRank) {
+        return fail(config, 403, contestAccessMessage(access.lockReason))
+      }
+      return ok(config, getMockContestRank(id))
     }
 
     const contestMatch = /^\/contests\/(\d+)$/.exec(url)
     if (contestMatch) {
       const id = Number(contestMatch[1])
       const index = mockContests.findIndex((c) => c.id === id)
-      if (index === -1) return fail(config, 404, '比赛不存在')
+      const existing = mockContests[index]
+      if (index === -1 || !existing) return fail(config, 404, '比赛不存在')
 
-      if (method === 'get') return ok(config, mockContests[index])
+      if (method === 'get') {
+        return ok(config, buildContestDetail(existing, userId, isAdmin))
+      }
       if (method === 'put') {
         const payload = config.data as ContestUpsertPayload
-        mockContests[index] = {
-          ...mockContests[index],
+        const updated: MockContest = {
+          ...existing,
           ...payload,
+          allowProblemBank: payload.allowProblemBank ?? true,
+          allowSubmissionRecords: payload.allowSubmissionRecords ?? true,
           problems: mockProblems.filter((p) => payload.problemIds.includes(p.id)),
         }
-        return ok(config, mockContests[index], '更新成功')
+        mockContests[index] = updated
+        return ok(config, buildContestDetail(updated, userId, isAdmin), '更新成功')
       }
       if (method === 'delete') {
         mockContests.splice(index, 1)
@@ -202,6 +298,11 @@ export function setupResourceMock(http: AxiosInstance): void {
 
     /* ===== 提交记录 ===== */
     if (method === 'get' && url === '/submissions') {
+      const lock = getMockContestLock(userId, isAdmin)
+      if (lock.active && !lock.allowSubmissionRecords) {
+        return fail(config, 403, submissionRecordsLockMessage(lock))
+      }
+
       let list = [...mockSubmissions]
       if (params.problemId) list = list.filter((s) => s.problemId === Number(params.problemId))
       if (params.username) list = list.filter((s) => (s.username ?? '').includes(String(params.username)))
@@ -214,7 +315,13 @@ export function setupResourceMock(http: AxiosInstance): void {
       const id = Number(submissionMatch[1])
       const submission = mockSubmissions.find((s) => s.id === id)
       if (!submission) return fail(config, 404, '提交记录不存在')
-      if (method === 'get') return ok(config, submission)
+      if (method === 'get') {
+        const lock = getMockContestLock(userId, isAdmin)
+        if (lock.active && !lock.allowSubmissionRecords) {
+          return fail(config, 403, submissionRecordsLockMessage(lock))
+        }
+        return ok(config, submission)
+      }
       if (method === 'delete') {
         const index = mockSubmissions.findIndex((s) => s.id === id)
         mockSubmissions.splice(index, 1)
@@ -245,6 +352,7 @@ export function setupResourceMock(http: AxiosInstance): void {
       const id = Number(announcementMatch[1])
       const index = mockAnnouncements.findIndex((a) => a.id === id)
       if (index === -1) return fail(config, 404, '公告不存在')
+      if (method === 'get') return ok(config, mockAnnouncements[index])
       if (method === 'put') {
         const payload = config.data as AnnouncementUpsertPayload
         mockAnnouncements[index] = { ...mockAnnouncements[index], ...payload }
@@ -299,5 +407,5 @@ export function setupResourceMock(http: AxiosInstance): void {
     }
 
     return config
-  }) as unknown as MockRequestHandler)
+  }) as unknown as MockHandler
 }

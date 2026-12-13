@@ -31,31 +31,42 @@ const routes: RouteRecordRaw[] = [
         path: 'contests/:id/rank',
         name: 'contest-rank',
         component: () => import('@/pages/contest/ContestRankPage.vue'),
-        meta: { title: '比赛排行榜' },
+        // 加入比赛后才能查看排行榜（守卫会校验并引导回详情页）
+        meta: { title: '比赛排行榜', requiresContestJoin: true },
       },
       {
         path: 'problems',
         name: 'problem-list',
         component: () => import('@/pages/problem/ProblemListPage.vue'),
-        meta: { title: '题目列表' },
+        // 参赛期间若比赛关闭题库，守卫拦截
+        meta: { title: '题目列表', contestLockResource: 'problem-bank' },
       },
       {
         path: 'problems/:id',
         name: 'problem-detail',
         component: () => import('@/pages/problem/ProblemDetailPage.vue'),
-        meta: { title: '题目详情' },
+        // 同上；带 ?contestId= 时视为比赛题目，由接口判定是否放行
+        meta: { title: '题目详情', contestLockResource: 'problem-bank' },
       },
       {
         path: 'submissions',
         name: 'submission-list',
         component: () => import('@/pages/submission/SubmissionListPage.vue'),
-        meta: { title: '提交记录', requiresAuth: true },
+        meta: {
+          title: '提交记录',
+          requiresAuth: true,
+          contestLockResource: 'submission-records',
+        },
       },
       {
         path: 'submissions/:id',
         name: 'submission-detail',
         component: () => import('@/pages/submission/SubmissionDetailPage.vue'),
-        meta: { title: '提交详情', requiresAuth: true },
+        meta: {
+          title: '提交详情',
+          requiresAuth: true,
+          contestLockResource: 'submission-records',
+        },
       },
       {
         path: 'rankings',

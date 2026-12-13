@@ -78,6 +78,20 @@
             <el-option v-for="p in allProblems" :key="p.id" :label="`#${p.id} ${p.title}`" :value="p.id" />
           </el-select>
         </el-form-item>
+        <el-form-item label="比赛期间">
+          <div class="policy">
+            <div class="policy__item">
+              <el-switch v-model="form.allowProblemBank" />
+              <span class="policy__label">允许访问题库</span>
+              <span class="policy__hint">关闭后，参赛选手在比赛进行期间无法打开题库（比赛题目仍可作答）</span>
+            </div>
+            <div class="policy__item">
+              <el-switch v-model="form.allowSubmissionRecords" />
+              <span class="policy__label">允许查看做题记录</span>
+              <span class="policy__hint">关闭后，比赛进行期间无法查看提交记录列表与详情</span>
+            </div>
+          </div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -117,6 +131,9 @@ const emptyForm = (): ContestUpsertPayload => ({
   endTime: '',
   format: 'ioi',
   problemIds: [],
+  // 默认允许：避免管理员漏设导致选手在比赛期间被意外锁住
+  allowProblemBank: true,
+  allowSubmissionRecords: true,
 })
 
 const form = reactive<ContestUpsertPayload>(emptyForm())
@@ -173,6 +190,9 @@ function openEdit(row: Contest) {
     endTime: toLocalString(row.endTime),
     format: row.format,
     problemIds: [...row.problemIds],
+    // 老数据可能缺失策略字段，缺省视为「允许」
+    allowProblemBank: row.allowProblemBank !== false,
+    allowSubmissionRecords: row.allowSubmissionRecords !== false,
   })
   dialogVisible.value = true
 }
@@ -241,6 +261,33 @@ onMounted(() => {
   margin-left: 8px;
   color: var(--qwoj-text-tertiary);
   font-size: 12px;
+}
+
+.policy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.policy__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.policy__label {
+  color: var(--qwoj-text-primary);
+  font-size: 13px;
+}
+
+.policy__hint {
+  flex-basis: 100%;
+  margin-left: 48px;
+  color: var(--qwoj-text-tertiary);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .pagination {

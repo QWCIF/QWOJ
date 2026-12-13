@@ -200,7 +200,8 @@ QWOJ/
 1. 已登录但 `user` 为空（如刷新页面）→ 调 `GET /auth/me` 恢复，失败则登出；
 2. 设置 `document.title`（`页面标题 - QWOJ`）；
 3. `meta.requiresAuth` 未登录 → 跳 `/login?redirect=<fullPath>`；
-4. `meta.roles` 命中失败 → 跳 `/403`。
+4. `meta.roles` 命中失败 → 跳 `/403`；
+5. 比赛锁 / 加入比赛校验对 `admin` 角色完全豁免（守卫与 `contestLock` store 双重跳过），避免管理员维护比赛时被自己的比赛策略锁住。
 
 权限模型：`guest` / `student` / `admin`，由 `useAuthStore().role` 提供。
 
@@ -310,6 +311,8 @@ sequenceDiagram
 | GET | `/submissions/:id/result-file` | 评测结果文件（流） | ✅ |
 | DELETE | `/submissions/:id` | 删除提交（后台） | ✅ |
 | GET | `/rankings` | 全局排行榜 | ✅ |
+| GET | `/stats/overview` | 首页统计（公开、不受比赛锁影响） | ✅ |
+| GET | `/me/contest-lock` | 当前用户的比赛锁（管理员恒为未锁定） | ✅ |
 | GET | `/announcements` | 公告列表 | ✅ |
 | POST/PUT/DELETE | `/announcements(/:id)` | 公告 CRUD | ✅ |
 | GET | `/users` | 用户列表 | ✅ |

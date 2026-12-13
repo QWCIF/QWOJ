@@ -66,37 +66,92 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getAnnouncements, getContests, getProblems, getRankings } from '@/api'
+import {
+  getAnnouncements,
+  getContests,
+  getRankings,
+  getRepositoryProblems,
+  getStatsOverview,
+} from '@/api'
 import EmptyState from '@/components/EmptyState.vue'
 import ContestStatusTag from '@/components/ContestStatusTag.vue'
 import { formatDateTime } from '@/utils/format'
 import type { Announcement, Contest } from '@/types'
 
+/** 指标值：接口不可用时显示占位符，而不是伪装成 0 */
+type StatValue = number | string
+
+interface HomeStat {
+  label: string
+  value: StatValue
+}
+
 const router = useRouter()
 const announcements = ref<Announcement[]>([])
 const contests = ref<Contest[]>([])
-const stats = ref([
-  { label: '题目总数', value: 0 },
-  { label: '比赛场次', value: 0 },
-  { label: '注册用户', value: 0 },
-  { label: '提交总数', value: 0 },
+const contestTotal = ref<number | null>(null)
+const stats = ref<HomeStat[]>([
+  { label: '题目总数', value: '—' },
+  { label: '比赛场次', value: '—' },
+  { label: '注册用户', value: '—' },
+  { label: '提交总数', value: '—' },
 ])
 
-onMounted(async () => {
-  const [ann, contestPage, problemPage, rankPage] = await Promise.all([
-    getAnnouncements(),
-    getContests({ page: 1, pageSize: 4 }),
-    getProblems({ page: 1, pageSize: 1 }),
+/**
+ * 统计接口不可用时的兜底
+ *
+ * 关键点：不再用 /problems 取题目总数 —— 比赛锁生效时它会返回 403，
+ * 而首页是公开页面，任何一个请求失败都不应让整页统计/公告/比赛全部空白。
+ * 题库代理 /problem-source/problems 不受比赛锁影响，可安全作为题目数来源。
+ */
+async function loadFallbackStats(): Promise<void> {
+  const [problemResult, rankResult] = await Promise.allSettled([
+    getRepositoryProblems({ page: 1, pageSize: 1 }),
     getRankings({ page: 1, pageSize: 1 }),
   ])
-  announcements.value = ann.slice(0, 3)
-  contests.value = contestPage.items.slice(0, 4)
+
   stats.value = [
-    { label: '题目总数', value: problemPage.total },
-    { label: '比赛场次', value: contestPage.total },
-    { label: '注册用户', value: rankPage.total },
-    { label: '提交总数', value: 3400 },
+    {
+      label: '题目总数',
+      value: problemResult.status === 'fulfilled' ? problemResult.value.total : '—',
+    },
+    { label: '比赛场次', value: contestTotal.value ?? '—' },
+    {
+      label: '注册用户',
+      value: rankResult.status === 'fulfilled' ? rankResult.value.total : '—',
+    },
+    { label: '提交总数', value: '—' },
   ]
+}
+
+onMounted(async () => {
+  // 公告、比赛、统计互不依赖：用 allSettled，单个接口失败不影响其余区块渲染
+  const [annResult, contestResult, statsResult] = await Promise.allSettled([
+    getAnnouncements(),
+    getContests({ page: 1, pageSize: 4 }),
+    getStatsOverview({ silent: true }),
+  ])
+
+  if (annResult.status === 'fulfilled') {
+    announcements.value = annResult.value.slice(0, 3)
+  }
+  if (contestResult.status === 'fulfilled') {
+    contests.value = contestResult.value.items.slice(0, 4)
+    contestTotal.value = contestResult.value.total
+  }
+
+  if (statsResult.status === 'fulfilled' && statsResult.value) {
+    const overview = statsResult.value
+    stats.value = [
+      { label: '题目总数', value: overview.problemTotal ?? '—' },
+      { label: '比赛场次', value: overview.contestTotal ?? '—' },
+      { label: '注册用户', value: overview.userTotal ?? '—' },
+      { label: '提交总数', value: overview.submissionTotal ?? '—' },
+    ]
+    return
+  }
+
+  await loadFallbackStats()
 })
 </script>
 
